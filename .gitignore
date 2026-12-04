@@ -1,0 +1,14 @@
+# Thư mục riêng (bảng giá tách lẻ) - không đưa lên GitHub
+rieng/
+
+# File rác của macOS / Windows
+._*
+.DS_Store
+.Spotlight-V100/
+.Trashes/
+Thumbs.db
+desktop.ini
+
+# Python
+__pycache__/
+*.pyc
