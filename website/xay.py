@@ -8,12 +8,60 @@ import hashlib
 import json
 import os
 import re
+from urllib.parse import quote
 
 GOC = os.path.dirname(os.path.abspath(__file__))
 N = os.path.join(GOC, "nguon")
 
 MENU_TRAI = [("gioi-thieu", "Giới thiệu"), ("album", "Album"), ("dich-vu", "Dịch vụ")]
 MENU_PHAI = [("bang-gia", "Bảng giá"), ("anh-cuoi", "Ảnh cưới"), ("lien-he", "Liên hệ")]
+
+# ---------- SEO ----------
+# TÊN MIỀN của trang khi đưa lên mạng, KHÔNG có "/" cuối, ví dụ "https://loopproduction.vn".
+# Để trống: vẫn có tiêu đề, mô tả, Open Graph, dữ liệu doanh nghiệp; điền vào rồi chạy lại xay.py để có thêm
+# thẻ canonical, og:url, sitemap.xml (Google cần đường dẫn đầy đủ cho các phần này).
+TEN_MIEN = ""
+TEN_STUDIO = "Loop Production"
+DIEN_THOAI = "+84989022432"
+ANH_CHIA_SE = "/anh/bia-hon.jpg"          # ảnh hiện khi gửi link qua Zalo / Facebook
+# viết đúng kiểu Google Maps ghi ("Đ." + "Việt Nam") thì bản đồ mới cắm ghim đỏ đúng số nhà; viết khác chỉ ra con đường
+DIA_CHI_MAP = "510 Đ. Kinh Dương Vương, An Lạc, Bình Tân, Thành phố Hồ Chí Minh, Việt Nam"
+Q_MAP = quote(DIA_CHI_MAP)
+
+
+def tuyet(duong):
+    """Đường dẫn đầy đủ khi đã có tên miền (Google, Facebook, Zalo cần dạng này)."""
+    return (TEN_MIEN.rstrip("/") + duong) if TEN_MIEN else duong
+
+
+def doanh_nghiep():
+    """Dữ liệu có cấu trúc (schema.org) để Google hiện tên, địa chỉ, số điện thoại, bản đồ của studio."""
+    return {
+        "@context": "https://schema.org",
+        "@type": "LocalBusiness",
+        "additionalType": "https://schema.org/ProfessionalService",
+        "@id": tuyet("/#studio"),
+        "name": TEN_STUDIO,
+        "alternateName": "Particular Loop",
+        "description": "Phóng sự cưới: chụp ảnh và quay phim ngày cưới, Same Day Edit, Photobooth in ảnh lấy liền, Flycam tại TP.HCM.",
+        "url": tuyet("/"),
+        "logo": tuyet("/anh/logo-den.png"),
+        "image": [tuyet(ANH_CHIA_SE), tuyet("/anh/377A0805.jpg"), tuyet("/anh/377A0602.jpg")],
+        "telephone": DIEN_THOAI,
+        "priceRange": "8.000.000đ – 35.000.000đ",
+        "currenciesAccepted": "VND",
+        "address": {"@type": "PostalAddress", "streetAddress": "510 Kinh Dương Vương", "addressLocality": "Phường An Lạc, Quận Bình Tân",
+                    "addressRegion": "Thành phố Hồ Chí Minh", "addressCountry": "VN"},
+        "hasMap": "https://www.google.com/maps/search/?api=1&query=" + Q_MAP,
+        "areaServed": {"@type": "City", "name": "Thành phố Hồ Chí Minh"},
+        "sameAs": ["https://zalo.me/0989022432"],
+        "makesOffer": [{"@type": "Offer", "name": "Gói phóng sự cưới " + t, "price": str(g), "priceCurrency": "VND"}
+                       for t, g in (("Basic", 10000000), ("Standard", 15000000), ("Premium", 20000000), ("Signature", 35000000))],
+    }
+
+
+def json_ld(d):
+    return '<script type="application/ld+json">' + json.dumps(d, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/") + "</script>"
 
 
 def ban(tep):
@@ -42,7 +90,7 @@ def dau_trang(dang):
         return "".join('<a href="/%s/"%s>%s</a>' % (s, ' class="dang" aria-current="page"' if s == dang else "", t) for s, t in ds)
     dt = '<a href="/"%s>Trang chủ</a>' % (' class="dang"' if dang == "" else "") + menu(MENU_TRAI + MENU_PHAI)
     return f"""<header class="top" id="top">
-  <button class="moMenu" id="moMenu" type="button" aria-label="Mở menu"><i></i><i></i><i></i></button>
+  <button class="moMenu" id="moMenu" type="button" aria-label="Mở menu" aria-controls="menuDt" aria-expanded="false"><i></i><i></i><i></i></button>
   <nav class="menu" aria-label="Menu trái">{menu(MENU_TRAI)}</nav>
   <a class="logo" href="/" aria-label="Loop Production – trang chủ"><b>Loop Production</b><i>Particular Loop</i></a>
   <nav class="menu phai" aria-label="Menu phải">{menu(MENU_PHAI)}</nav>
@@ -68,7 +116,7 @@ CHAN = """<footer>
 
 def banner(tieu, phu, anh, slug):
     return f"""<section class="banner">
-  <img src="/anh/{anh}.jpg" alt="">
+  <img src="/anh/{anh}.jpg" alt="{tieu} – ảnh cưới Loop Production" fetchpriority="high" decoding="async">
   <div class="nd hien-dan"><h1>{tieu}</h1>{f'<p>{phu}</p>' if phu else ''}
     <div class="vet"><a href="/">Trang chủ</a> &nbsp;/&nbsp; {tieu}</div></div>
 </section>
@@ -93,7 +141,50 @@ def dai_cta(tieu, chu, nut_chu, href):
 """
 
 
+TEN_TRANG = {"": "Trang chủ", **dict(MENU_TRAI + MENU_PHAI)}
+
+
+def ban_do():
+    """Bản đồ Google (không cần khoá API) + nút chỉ đường. Dùng ở trang chủ và trang Liên hệ."""
+    return f"""<section class="ban-do" aria-label="Bản đồ đường đến Loop Production">
+  <h2 class="tieu hien-dan">Đường đến Loop</h2>
+  <p class="phu-de hien-dan">510 Kinh Dương Vương, phường An Lạc, quận Bình Tân, TP.HCM</p>
+  <div class="khung hien-dan"><iframe src="https://maps.google.com/maps?q={Q_MAP}&amp;z=17&amp;hl=vi&amp;output=embed"
+          title="Bản đồ Google: 510 Kinh Dương Vương, An Lạc, Bình Tân, TP.HCM" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe></div>
+  <div class="mo"><a class="nut" href="https://www.google.com/maps/dir/?api=1&amp;destination={Q_MAP}" target="_blank" rel="noopener">Chỉ đường bằng Google Maps</a></div>
+</section>
+"""
+
+
+def the_seo(slug, tieu_de, mo_ta):
+    """Thẻ cho Google + chia sẻ Facebook / Zalo + dữ liệu có cấu trúc."""
+    duong = "/" + (slug + "/" if slug else "")
+    if slug == "404":
+        return '<meta name="robots" content="noindex">'
+    t = [f'<meta name="robots" content="index, follow, max-image-preview:large">',
+         f'<meta property="og:type" content="website">',
+         f'<meta property="og:site_name" content="{TEN_STUDIO}">',
+         f'<meta property="og:locale" content="vi_VN">',
+         f'<meta property="og:title" content="{tieu_de}">',
+         f'<meta property="og:description" content="{mo_ta}">',
+         f'<meta property="og:image" content="{tuyet(ANH_CHIA_SE)}">',
+         f'<meta property="og:image:width" content="2400"><meta property="og:image:height" content="930">',
+         f'<meta property="og:image:alt" content="Ảnh cưới phóng sự của Loop Production">',
+         f'<meta name="twitter:card" content="summary_large_image">']
+    if TEN_MIEN:
+        t[:0] = [f'<link rel="canonical" href="{tuyet(duong)}">']
+        t.append(f'<meta property="og:url" content="{tuyet(duong)}">')
+    if slug in ("", "lien-he"):
+        t.append(json_ld(doanh_nghiep()))
+    if slug and TEN_MIEN:
+        t.append(json_ld({"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
+            {"@type": "ListItem", "position": 1, "name": "Trang chủ", "item": tuyet("/")},
+            {"@type": "ListItem", "position": 2, "name": TEN_TRANG.get(slug, slug), "item": tuyet(duong)}]}))
+    return "\n".join(t)
+
+
 def trang(slug, tieu_de, mo_ta, than):
+    h1_an = '<h1 class="an">Loop Production – Phóng sự cưới: chụp ảnh và quay phim cưới tại TP.HCM</h1>\n' if slug == "" else ""
     return f"""<!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -101,15 +192,20 @@ def trang(slug, tieu_de, mo_ta, than):
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>{tieu_de}</title>
 <meta name="description" content="{mo_ta}">
+{the_seo(slug, tieu_de, mo_ta)}
 <meta name="theme-color" content="#FFFFFF">
-<link rel="icon" href="/anh/logo-bieu-tuong.png">
+<meta name="format-detection" content="telephone=no">
+<link rel="icon" href="/anh/logo-bieu-tuong.png" type="image/png">
+<link rel="apple-touch-icon" href="/anh/logo-bieu-tuong.png">
+<link rel="preload" href="/phong/cormorant-400-normal-vietnamese.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/phong.css?v={ban("phong.css")}">
 <link rel="stylesheet" href="/chung.css?v={ban("chung.css")}">
 </head>
 <body>
 
 {dau_trang(slug)}
-{than}
+<main id="noi-dung">
+{h1_an}{than}</main>
 {CHAN}
 {doc("noi")}
 <script src="/chung.js?v={ban("chung.js")}"></script>
@@ -122,11 +218,16 @@ def main():
     k = {t: sua_duong(doc(t)) for t in ("bia", "gioi-thieu", "chuyen", "noi-bat", "gallery", "dich-vu", "bang-gia",
                                          "anh-cuoi", "dat", "lien-he")}
     co_anh = json.load(open(os.path.join(GOC, "anh", "co_anh.json")))
+    # chữ mô tả ảnh (alt) lấy từ các khối nguon/: Google Hình ảnh đọc chữ này, ảnh nào chưa có thì dùng câu chung
+    mo_ta_anh = {}
+    for khoi in k.values():
+        for ma, alt in re.findall(r'src="/anh/([\w-]+?)(?:-nho)?\.jpg"[^>]*?alt="([^"]+)"', khoi):
+            mo_ta_anh.setdefault(ma, alt)
     ten = " · Loop Production"
     TRANG = {}
 
     # ---------- Trang chủ: như HayDay, mỗi khối là phần mở đầu và dẫn sang trang riêng ----------
-    TRANG[""] = ("Loop Production · Phóng sự cưới – Chụp ảnh & quay phim cưới",
+    TRANG[""] = ("Loop Production · Phóng sự cưới TP.HCM – Chụp ảnh & quay phim cưới",
                  "Loop Production – phóng sự cưới: chụp ảnh và quay phim ngày cưới, Same Day Edit, Photobooth. 510 Kinh Dương Vương, Bình Tân. Zalo 0989 022 432.",
                  k["bia"] + them_truoc_dong(k["gioi-thieu"].replace('<p>', '<p>', 1), "")
                  .replace("</p>\n  </div>", "</p>\n    " + nut("Về Loop Production", "/gioi-thieu/").replace('class="giua hien-dan"', 'class="giua"') + "\n  </div>", 1)
@@ -135,10 +236,10 @@ def main():
                  + k["dich-vu"].replace('href="/bang-gia/">Xem bảng giá', 'href="/dich-vu/">Xem chi tiết dịch vụ')
                  + dai_cta("Bảng giá phóng sự cưới", "Bốn gói từ 8.000.000đ, giá trọn gói cho Lễ &amp; Tiệc. Xem chi tiết từng gói và các dịch vụ thêm.", "Xem bảng giá", "/bang-gia/")
                  + them_truoc_dong(k["anh-cuoi"].split('<form class="mo-album')[0] + "</section>\n", nut("Mở album ảnh cưới", "/anh-cuoi/"))
-                 + k["dat"] + k["lien-he"])
+                 + k["dat"] + k["lien-he"] + ban_do())
 
     # ---------- Giới thiệu ----------
-    TRANG["gioi-thieu"] = ("Giới thiệu" + ten, "Câu chuyện và cách làm việc của Loop Production – chuyên phóng sự cưới.",
+    TRANG["gioi-thieu"] = ("Giới thiệu – Ekip phóng sự cưới TP.HCM" + ten, "Câu chuyện và cách làm việc của Loop Production – chuyên phóng sự cưới.",
         banner("Giới thiệu", "Loop Production – chuyên phóng sự cưới", "377A0785", "gioi-thieu")
         + k["gioi-thieu"] + k["chuyen"]
         + """<section class="buoc">
@@ -152,9 +253,9 @@ def main():
 """ + k["dat"])
 
     # ---------- Album ----------
-    tat = "".join(f'<a href="/anh/{a}.jpg"><img src="/anh/{a}-nho.jpg" alt="Ảnh cưới Loop Production" loading="lazy" width="{w}" height="{h}"></a>'
+    tat = "".join(f'<a href="/anh/{a}.jpg" data-w="{w}" data-h="{h}"><img src="/anh/{a}-nho.jpg" alt="{mo_ta_anh.get(a, "Khoảnh khắc ngày cưới")} – Loop Production" loading="lazy" decoding="async" width="{w}" height="{h}"></a>'
                   for a, (w, h) in co_anh.items() if a != "bia-hon")
-    TRANG["album"] = ("Album" + ten, "Album ảnh cưới phóng sự của Loop Production.",
+    TRANG["album"] = ("Album ảnh cưới phóng sự" + ten, "Album ảnh cưới phóng sự của Loop Production: lễ gia tiên, rước dâu, tiệc cưới tại TP.HCM. Xem những khoảnh khắc thật của các cặp đôi.",
         banner("Album", "Những đám cưới Loop đã đồng hành", "377A0805", "album")
         + k["noi-bat"] + them_truoc_dong(k["gallery"].replace('<div class="giua hien-dan"><a class="nut" href="/lien-he/">Xem thêm album</a></div>', ""), "")
         + f"""<section class="tat-ca" id="tat-ca">
@@ -178,12 +279,14 @@ def main():
   <div class="chu hien-dan"><h2>{t}</h2><div class="gia-tu">{g}</div><p>{c}</p>{('<ul>' + ''.join('<li>' + x + '</li>' for x in ds) + '</ul>') if ds else ''}</div>
 </section>
 """ for a, t, g, c, ds in hang)
-    TRANG["dich-vu"] = ("Dịch vụ" + ten, "Dịch vụ phóng sự cưới, Same Day Edit, Photobooth, Flycam, album của Loop Production.",
+    TRANG["dich-vu"] = ("Dịch vụ quay chụp cưới: phóng sự, Same Day Edit, Photobooth" + ten,
+        "Dịch vụ cưới của Loop Production: chụp ảnh và quay phim phóng sự cưới, Same Day Edit, Photobooth in ảnh lấy liền, Flycam, album photobook tại TP.HCM.",
         banner("Dịch vụ", "Kể câu chuyện tình yêu bằng những thước phim và bức ảnh chân thật", "377A0086", "dich-vu")
         + dv + dai_cta("Chọn gói phù hợp", "Xem bảng giá bốn gói phóng sự cưới và các dịch vụ thêm.", "Xem bảng giá", "/bang-gia/"))
 
     # ---------- Bảng giá ----------
-    TRANG["bang-gia"] = ("Bảng giá" + ten, "Bảng giá phóng sự cưới Loop Production: Basic, Standard, Premium, Signature và dịch vụ thêm.",
+    TRANG["bang-gia"] = ("Bảng giá chụp ảnh, quay phim cưới" + ten,
+        "Bảng giá phóng sự cưới Loop Production từ 8.000.000đ: gói Basic, Standard, Premium, Signature cho Lễ & Tiệc, kèm Same Day Edit, Photobooth, Flycam, album.",
         banner("Bảng giá", "Giá trọn gói cho Lễ &amp; Tiệc cùng ngày hoặc chỉ Lễ / chỉ Tiệc", "bia-hon", "bang-gia")
         + k["bang-gia"] + dai_cta("Giữ lịch ngày cưới", "Ngày đẹp thường kín lịch sớm. Nhắn Loop để được tư vấn gói phù hợp.", "Liên hệ ngay", "/lien-he/"))
 
@@ -202,27 +305,42 @@ def main():
 """)
 
     # ---------- Liên hệ ----------
-    TRANG["lien-he"] = ("Liên hệ" + ten, "Liên hệ đặt lịch phóng sự cưới Loop Production: Zalo 0989 022 432, 510 Kinh Dương Vương, Bình Tân.",
+    TRANG["lien-he"] = ("Liên hệ đặt lịch chụp cưới" + ten, "Liên hệ đặt lịch phóng sự cưới Loop Production: Zalo 0989 022 432, 510 Kinh Dương Vương, An Lạc, Bình Tân, TP.HCM. Xem bản đồ và chỉ đường.",
         banner("Liên hệ", "Loop Production luôn sẵn sàng lắng nghe hai bạn", "377A0008", "lien-he")
         + """<section class="thong-tin">
   <div class="o hien-dan"><h3>Zalo / Điện thoại</h3><p><a href="https://zalo.me/0989022432" target="_blank" rel="noopener">0989 022 432</a></p></div>
   <div class="o hien-dan"><h3>Địa chỉ</h3><p>510 Kinh Dương Vương, An Lạc, Bình Tân, TP.HCM</p></div>
-  <div class="o hien-dan"><h3>Bản đồ</h3><p><a href="https://www.google.com/maps/search/?api=1&amp;query=510+Kinh+D%C6%B0%C6%A1ng+V%C6%B0%C6%A1ng+An+L%E1%BA%A1c+B%C3%ACnh+T%C3%A2n" target="_blank" rel="noopener">Mở Google Maps</a></p></div>
+  <div class="o hien-dan"><h3>Bản đồ</h3><p><a href="#ban-do">Xem bản đồ bên dưới</a></p></div>
 </section>
-<section class="ban-do" aria-label="Bản đồ đường đến Loop Production">
-  <iframe src="https://maps.google.com/maps?q=510%20Kinh%20D%C6%B0%C6%A1ng%20V%C6%B0%C6%A1ng%2C%20An%20L%E1%BA%A1c%2C%20B%C3%ACnh%20T%C3%A2n%2C%20H%E1%BB%93%20Ch%C3%AD%20Minh&amp;z=16&amp;hl=vi&amp;output=embed"
-          title="Bản đồ: 510 Kinh Dương Vương, An Lạc, Bình Tân" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>
-  <div class="mo"><a href="https://www.google.com/maps/dir/?api=1&amp;destination=510+Kinh+D%C6%B0%C6%A1ng+V%C6%B0%C6%A1ng+An+L%E1%BA%A1c+B%C3%ACnh+T%C3%A2n" target="_blank" rel="noopener">Chỉ đường bằng Google Maps</a></div>
-</section>
-""" + k["lien-he"])
+""" + ban_do().replace('<section class="ban-do"', '<section class="ban-do" id="ban-do"', 1) + k["lien-he"])
 
-    for slug, (tieu, mo_ta, than) in TRANG.items():
-        p = os.path.join(GOC, slug, "index.html") if slug else os.path.join(GOC, "index.html")
+    def ghi(ten_tep, noi_dung):
+        p = os.path.join(GOC, ten_tep)
         os.makedirs(os.path.dirname(p), exist_ok=True)
         with open(p + ".tam", "w", encoding="utf-8", newline="\n") as f:
-            f.write(trang(slug, tieu, mo_ta, than))
+            f.write(noi_dung)
         os.replace(p + ".tam", p)
+
+    for slug, (tieu, mo_ta, than) in TRANG.items():
+        ghi(os.path.join(slug, "index.html") if slug else "index.html", trang(slug, tieu, mo_ta, than))
         print("đã dựng", "/" + (slug + "/" if slug else ""))
+
+    # trang 404 (Google không đưa vào kết quả tìm kiếm)
+    ghi("404.html", trang("404", "Không tìm thấy trang" + ten, "Trang bạn tìm không còn hoặc đã đổi địa chỉ.",
+        banner("Không tìm thấy trang", "Trang bạn tìm không còn hoặc đã đổi địa chỉ.", "377A0805", "404")
+        + nut("Về trang chủ", "/").replace('<div class="giua hien-dan">', '<div class="giua hien-dan" style="margin:60px 0">')))
+
+    # robots.txt + sitemap.xml (sitemap cần tên miền đầy đủ)
+    robots = "User-agent: *\nAllow: /\nDisallow: /nguon/\nDisallow: /xay.py\n"
+    if TEN_MIEN:
+        robots += "\nSitemap: " + tuyet("/sitemap.xml") + "\n"
+        ghi("sitemap.xml", '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+            + "".join("  <url><loc>%s</loc><priority>%s</priority></url>\n" % (tuyet("/" + (s + "/" if s else "")), "1.0" if not s else "0.8")
+                      for s in TRANG) + "</urlset>\n")
+        print("đã dựng sitemap.xml")
+    else:
+        print("CHƯA CÓ TÊN MIỀN: điền TEN_MIEN ở đầu xay.py rồi chạy lại để có canonical + sitemap.xml")
+    ghi("robots.txt", robots)
 
 
 if __name__ == "__main__":

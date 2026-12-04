@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+Disallow: /nguon/
+Disallow: /xay.py

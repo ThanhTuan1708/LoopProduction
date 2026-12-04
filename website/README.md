@@ -12,10 +12,24 @@ Thường chạy cùng máy chủ trang khách (`TRANG/may_chu.py` phục vụ t
 - Bố cục theo nhịp haydaymedia.vn (thanh trên tên ở giữa, bìa tràn màn hình, giới thiệu 2 ảnh lệch, câu chuyện nền tối,
   Feature Wedding, Gallery dải dọc, Dịch vụ, Bảng giá, Đặt lịch, Liên hệ, chân trang bạc hà, nút Zalo nổi).
   Nội dung, logo, ảnh, chữ là của Loop; KHÔNG chép của HayDay.
-- Bảng giá lấy từ `E:\WEB\Bang-gia-Loop-Production.png` (10/2026). Đổi giá: sửa khối `<section class="gia">` trong index.html.
+- Bảng giá lấy từ `E:\WEB\Bang-gia-Loop-Production.png` (10/2026). Đổi giá: sửa `nguon/bang-gia.html` VÀ giá gói trong hàm `doanh_nghiep()` của `xay.py` (dữ liệu cho Google), rồi chạy `python xay.py`.
 - Phông: `phong/` Cormorant Garamond (SIL OFL 1.1), tải từ Google Fonts 04/12/2026, tự phục vụ.
 - Logo: `anh/logo-den.png`, `logo-trang.png`, `logo-bieu-tuong.png` (làm từ `E:\WEB\particularLoop.png`, nền trong suốt).
 - Form liên hệ: trang tĩnh nên KHÔNG lưu dữ liệu khách; bấm gửi = chép sẵn tin nhắn rồi mở Zalo 0989022432.
+
+## SEO Google (do `xay.py` tự dựng)
+- Mỗi trang: tiêu đề + mô tả riêng có từ khoá, thẻ Open Graph (ảnh xem trước khi gửi link Zalo / Facebook), trang chủ có thẻ H1.
+- Trang chủ + Liên hệ: dữ liệu doanh nghiệp (schema.org LocalBusiness: tên, địa chỉ, điện thoại, giá các gói).
+- `robots.txt`, `404.html` (Google không đưa vào kết quả). Ảnh album có chữ mô tả (alt) lấy từ các khối `nguon/`.
+- **Khi có tên miền**: điền `TEN_MIEN = "https://..."` ở đầu `xay.py`, chạy `python xay.py` -> có thêm canonical, og:url,
+  breadcrumb, `sitemap.xml`. Sau đó vào Google Search Console thêm tên miền và gửi `sitemap.xml`.
+- Nên làm thêm: Google Business Profile (Google Maps) cho studio, cùng địa chỉ + số điện thoại như trên trang.
+
+## Bản đồ, xem ảnh, điện thoại
+- Bản đồ Google (không cần khoá API) ở cuối trang chủ và trang Liên hệ: hàm `ban_do()` trong `xay.py`. Địa chỉ phải ghi đúng
+  kiểu Google ("510 Đ. Kinh Dương Vương, …, Việt Nam") thì mới có ghim đỏ đúng số nhà.
+- Album / Gallery: chạm ảnh mở khung xem lớn ngay trên trang (vuốt trái phải chuyển ảnh, vuốt xuống / nút Back để đóng) - `chung.js`.
+- Điện thoại: Gallery thành hàng ảnh vuốt ngang, thêm nút gọi điện nổi cạnh nút Zalo, menu khoá cuộn và tự đóng khi chọn mục.
 
 ## PHẢI làm trước khi đưa lên mạng
 - Ảnh hiện là ẢNH MẪU (`E:\2 CONG CU SU KIEN\mau hinh`, đám cưới khách thật): thay bằng ảnh đã được cô dâu chú rể ĐỒNG Ý

@@ -7,10 +7,96 @@
   var top = $('top');
   if (top) addEventListener('scroll', function () { top.classList.toggle('cuon', scrollY > 60); }, { passive: true });
 
-  /* menu điện thoại */
+  /* menu điện thoại: khoá cuộn trang khi mở, chạm link / Esc là đóng */
   if ($('moMenu')) {
-    $('moMenu').onclick = function () { $('menuDt').classList.add('mo'); };
-    $('dongMenu').onclick = function () { $('menuDt').classList.remove('mo'); };
+    var menu = $('menuDt'), nutMo = $('moMenu');
+    var datMenu = function (mo) {
+      menu.classList.toggle('mo', mo); nutMo.setAttribute('aria-expanded', mo ? 'true' : 'false');
+      document.documentElement.classList.toggle('khoa', mo);
+      if (mo) $('dongMenu').focus();
+    };
+    nutMo.onclick = function () { datMenu(true); };
+    $('dongMenu').onclick = function () { datMenu(false); nutMo.focus(); };
+    Array.prototype.forEach.call(menu.querySelectorAll('a'), function (a) { a.addEventListener('click', function () { datMenu(false); }); });
+    addEventListener('keydown', function (e) { if (e.key === 'Escape' && menu.classList.contains('mo')) datMenu(false); });
+  }
+
+  /* XEM ẢNH LỚN ngay trên trang (album "Tất cả khoảnh khắc" + dải Gallery):
+     trước đây chạm ảnh là rời trang, mở tệp JPG trơn (điện thoại: màn hình đen, không có nút quay lại).
+     Giờ: mở khung xem, vuốt / phím ← → để chuyển ảnh, nút Back của điện thoại là đóng. */
+  var nhom = document.querySelectorAll('.luoi-tat, .bo-anh .dai');
+  if (nhom.length) {
+    var hop = document.createElement('div');
+    hop.className = 'xem'; hop.id = 'xemAnh'; hop.hidden = true;
+    hop.setAttribute('role', 'dialog'); hop.setAttribute('aria-modal', 'true'); hop.setAttribute('aria-label', 'Xem ảnh lớn');
+    hop.innerHTML = '<div class="xem-dem" aria-live="polite"></div>' +
+      '<button class="xem-dong" type="button" aria-label="Đóng">×</button>' +
+      '<button class="xem-lui" type="button" aria-label="Ảnh trước">‹</button>' +
+      '<figure><img alt=""><figcaption></figcaption></figure>' +
+      '<button class="xem-toi" type="button" aria-label="Ảnh sau">›</button>';
+    document.body.appendChild(hop);
+    var anhLon = hop.querySelector('img'), chuThich = hop.querySelector('figcaption'), dem = hop.querySelector('.xem-dem');
+    var ds = [], vt = 0, daDay = false, nutTruoc = null;
+
+    var hien = function (i) {
+      vt = (i + ds.length) % ds.length;
+      var a = ds[vt], nho = a.querySelector('img');
+      anhLon.classList.remove('xong');
+      anhLon.src = nho.currentSrc || nho.src;             // hiện ngay ảnh nhỏ đã tải, rồi thay bằng ảnh lớn
+      var lon = new Image();
+      lon.onload = function () { if (ds[vt] === a) { anhLon.src = lon.src; anhLon.classList.add('xong'); } };
+      lon.src = a.href;
+      anhLon.alt = nho.alt || '';
+      chuThich.textContent = (nho.alt || '').replace(/ – Loop Production$/, '');
+      dem.textContent = (vt + 1) + ' / ' + ds.length;
+      [ds[vt - 1], ds[vt + 1]].forEach(function (b) { if (b) (new Image()).src = b.href; });   // tải trước ảnh kề bên
+    };
+    var mo = function (danhSach, i) {
+      ds = danhSach; nutTruoc = document.activeElement;
+      hop.hidden = false; document.documentElement.classList.add('khoa');
+      hien(i);
+      if (history.pushState) { history.pushState({ xemAnh: 1 }, ''); daDay = true; }
+      hop.querySelector('.xem-dong').focus();
+    };
+    var dong = function (tuBack) {
+      if (hop.hidden) return;
+      hop.hidden = true; document.documentElement.classList.remove('khoa'); anhLon.removeAttribute('src');
+      if (daDay && !tuBack) { daDay = false; history.back(); }
+      daDay = false;
+      if (nutTruoc && nutTruoc.focus) nutTruoc.focus();
+    };
+    addEventListener('popstate', function () { if (!hop.hidden) dong(true); });
+
+    Array.prototype.forEach.call(nhom, function (g) {
+      var cac = Array.prototype.slice.call(g.querySelectorAll('a[href$=".jpg"]'));
+      cac.forEach(function (a, i) {
+        a.addEventListener('click', function (e) {
+          if (e.ctrlKey || e.metaKey || e.shiftKey) return;   // Ctrl+bấm: vẫn mở tab mới như thường
+          e.preventDefault();
+          var thay = cac.filter(function (b) { return b.offsetParent !== null; });   // bỏ ảnh đang ẩn (điện thoại)
+          mo(thay, Math.max(0, thay.indexOf(a)));
+        });
+      });
+    });
+    hop.querySelector('.xem-dong').onclick = function () { dong(); };
+    hop.querySelector('.xem-lui').onclick = function () { hien(vt - 1); };
+    hop.querySelector('.xem-toi').onclick = function () { hien(vt + 1); };
+    hop.addEventListener('click', function (e) { if (e.target === hop || e.target.tagName === 'FIGURE') dong(); });
+    addEventListener('keydown', function (e) {
+      if (hop.hidden) return;
+      if (e.key === 'Escape') dong();
+      else if (e.key === 'ArrowLeft') hien(vt - 1);
+      else if (e.key === 'ArrowRight') hien(vt + 1);
+    });
+    /* vuốt trái / phải để chuyển ảnh, vuốt xuống để đóng */
+    var x0 = null, y0 = null;
+    hop.addEventListener('touchstart', function (e) { if (e.touches.length === 1) { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; } }, { passive: true });
+    hop.addEventListener('touchend', function (e) {
+      if (x0 === null) return;
+      var dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; x0 = null;
+      if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) hien(vt + (dx < 0 ? 1 : -1));
+      else if (dy > 90 && Math.abs(dy) > Math.abs(dx)) dong();
+    }, { passive: true });
   }
 
   /* ảnh bìa trang chủ: điện thoại dọc dùng ảnh dọc; luân phiên 6 giây */
