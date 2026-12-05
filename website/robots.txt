@@ -2,3 +2,5 @@ User-agent: *
 Allow: /
 Disallow: /nguon/
 Disallow: /xay.py
+
+Sitemap: https://loopproduction.vn/sitemap.xml

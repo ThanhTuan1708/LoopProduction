@@ -1,6 +1,6 @@
   /* Bố cục theo nhịp haydaymedia.vn; nội dung, logo, ảnh là của Loop Production. Phông Cormorant Garamond (OFL) tự phục vụ. */
   :root {
-    --xanh: #295338; --la: #7BAD89; --mint: #F1F8F3; --chu: #696969; --dam: #0A0A0A; --tieu: #474747; --vien: #DADADA;
+    --xanh: #295338; --la: #CE8F22; --cam-chu: #8F5F0E; /* cam đậm cho chữ nhỏ trên nền sáng (tương phản >= 4,5) */ --mint: #F1F8F3; --chu: #696969; --dam: #0A0A0A; --tieu: #474747; --vien: #DADADA;
     --serif: "Cormorant Garamond", "Times New Roman", serif;
     --sans: "Roboto", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
     --top: 100px;
@@ -22,20 +22,21 @@
   section { position: relative; }
 
   /* ---------- Thanh trên ---------- */
-  .top { position: sticky; top: 0; z-index: 30; height: var(--top); background: #fff; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 0 max(24px, 11.5vw); box-shadow: 0 1px 0 rgba(0,0,0,.04); transition: height .3s, box-shadow .3s; }
+  /* logo bên trái, menu bên phải */
+  .top { position: sticky; top: 0; z-index: 30; height: var(--top); background: #fff; display: flex; justify-content: space-between; align-items: center; gap: 40px; padding: 0 max(24px, 6vw); box-shadow: 0 1px 0 rgba(0,0,0,.04); transition: height .3s, box-shadow .3s; }
   .top.cuon { height: 70px; box-shadow: 0 2px 14px rgba(0,0,0,.08); }
   .menu { display: flex; gap: 28px; font-family: var(--serif); font-size: 23px; font-weight: 500; color: var(--xanh); }
   .menu.phai { justify-content: flex-end; }
   .menu a { position: relative; white-space: nowrap; }
   .menu a::after { content: ''; position: absolute; left: 0; right: 100%; bottom: -2px; height: 1px; background: var(--xanh); transition: right .25s; }
   .menu a:hover::after { right: 0; }
-  .logo { text-align: center; line-height: 1; color: var(--dam); }
+  .logo { flex: none; text-align: left; line-height: 1; color: var(--dam); }
   .logo b { display: block; font-family: var(--serif); font-weight: 600; font-size: 27px; letter-spacing: .04em; text-transform: uppercase; }
   .logo i { display: block; margin-top: 4px; font-family: var(--serif); font-size: 25px; font-weight: 400; }
   .top.cuon .logo b { font-size: 23px; } .top.cuon .logo i { font-size: 21px; }
   .top > span { display: none; }
   .moMenu { display: none; width: 44px; height: 44px; border: 0; background: none; padding: 10px 8px; cursor: pointer; }
-  .moMenu i { display: block; height: 3px; margin: 5px 0; border-radius: 2px; background: #4DAA57; }
+  .moMenu i { display: block; height: 3px; margin: 5px 0; border-radius: 2px; background: #CE8F22; }
   .menuDt { position: fixed; inset: 0; z-index: 40; background: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 26px;
             font-family: var(--serif); font-size: 32px; color: var(--xanh); transform: translateX(-100%); transition: transform .35s; }
   .menuDt.mo { transform: none; }
@@ -103,7 +104,7 @@
   .goi .ten { margin: 0; font-family: var(--serif); font-style: italic; font-weight: 300; font-size: 58px; line-height: 1; color: var(--xanh); }
   .goi .loai { margin-top: 8px; font-size: 12px; font-weight: 700; letter-spacing: .35em; color: var(--dam); }
   .goi .ekip { margin: 26px 0 0; padding: 0; list-style: none; font-size: 15px; font-weight: 700; letter-spacing: .04em; line-height: 1.55; text-transform: uppercase; color: var(--dam); }
-  .goi .tang { margin-top: 18px; font-size: 11.5px; font-weight: 700; letter-spacing: .28em; color: var(--la); }
+  .goi .tang { margin-top: 18px; font-size: 11.5px; font-weight: 700; letter-spacing: .28em; color: var(--cam-chu); }
   .goi .tang + div { font-family: var(--serif); font-style: italic; font-size: 21px; line-height: 1.35; color: var(--xanh); }
   .goi .vach { width: 70px; margin: 24px auto; border-top: 1px dashed var(--vien); }
   .goi h4 { margin: 0 0 10px; font-family: var(--serif); font-weight: 600; font-size: 22px; color: var(--dam); }
@@ -126,7 +127,7 @@
   .them { max-width: 1060px; margin: 90px auto 0; }
   .them h3 { margin: 0; text-align: center; font-family: var(--serif); font-weight: 400; font-size: 44px; color: var(--tieu); }
   .them h3 i { font-weight: 300; }
-  .them .nho { margin-top: 6px; text-align: center; font-size: 12px; font-weight: 700; letter-spacing: .35em; color: var(--la); }
+  .them .nho { margin-top: 6px; text-align: center; font-size: 12px; font-weight: 700; letter-spacing: .35em; color: var(--cam-chu); }
   .them ul { margin: 34px 0 0; padding: 0; list-style: none; }
   .them li { display: flex; align-items: baseline; gap: 12px; padding: 9px 0; font-family: var(--serif); font-size: 26px; color: var(--dam); }
   .them li i { color: #777; font-size: 23px; }
@@ -184,7 +185,7 @@
   .noi span { padding: 6px 14px; border-radius: 8px; background: #fff; color: #111; font-size: 16px; box-shadow: 0 2px 10px rgba(0,0,0,.12); position: relative; }
   .noi span::after { content: ''; position: absolute; right: -6px; top: 50%; margin-top: -6px; border: 6px solid transparent; border-right: 0; border-left-color: #fff; }
   .noi a { width: 56px; height: 56px; border-radius: 50%; background: var(--la); color: #fff; display: flex; align-items: center; justify-content: center; box-shadow: 0 6px 18px rgba(41,83,56,.3); animation: nhip 2.6s ease-in-out infinite; }
-  @keyframes nhip { 50% { box-shadow: 0 0 0 10px rgba(123,173,137,.18), 0 6px 18px rgba(41,83,56,.3); } }
+  @keyframes nhip { 50% { box-shadow: 0 0 0 10px rgba(206,143,34,.18), 0 6px 18px rgba(41,83,56,.3); } }
 
   /* ---------- Hiện dần khi cuộn ---------- */
   .hien-dan { opacity: 0; transform: translateY(28px); transition: opacity .9s ease, transform .9s ease; }
@@ -200,7 +201,7 @@
   @media (max-width: 860px) {
     :root { --top: 70px; }
     body { font-size: 17px; }
-    .top { grid-template-columns: 44px 1fr 44px; padding: 0 14px; }
+    .top { padding: 0 14px; gap: 12px; }
     .top .menu { display: none; } .moMenu, .top > span { display: block; }
     .logo b { font-size: 21px; } .logo i { font-size: 19px; }
     .top.cuon { height: 64px; }
@@ -310,7 +311,7 @@
 
   /* ================= Điện thoại: hoàn thiện thêm ================= */
   html { -webkit-text-size-adjust: 100%; }
-  a, button { -webkit-tap-highlight-color: rgba(123,173,137,.2); }
+  a, button { -webkit-tap-highlight-color: rgba(206,143,34,.2); }
   .noi .goi-dt { display: none; background: var(--xanh); animation: none; }
   @supports (height: 100svh) { .bia { height: calc(100svh - var(--top)); } }
   @media (hover: none) {   /* màn hình cảm ứng: bỏ hiệu ứng phóng ảnh khi rê chuột (dễ bị "dính" sau khi chạm) */

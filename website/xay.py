@@ -20,7 +20,7 @@ MENU_PHAI = [("bang-gia", "Bảng giá"), ("anh-cuoi", "Ảnh cưới"), ("lien-
 # TÊN MIỀN của trang khi đưa lên mạng, KHÔNG có "/" cuối, ví dụ "https://loopproduction.vn".
 # Để trống: vẫn có tiêu đề, mô tả, Open Graph, dữ liệu doanh nghiệp; điền vào rồi chạy lại xay.py để có thêm
 # thẻ canonical, og:url, sitemap.xml (Google cần đường dẫn đầy đủ cho các phần này).
-TEN_MIEN = ""
+TEN_MIEN = "https://loopproduction.vn"
 TEN_STUDIO = "Loop Production"
 DIEN_THOAI = "+84989022432"
 ANH_CHIA_SE = "/anh/bia-hon.jpg"          # ảnh hiện khi gửi link qua Zalo / Facebook
@@ -90,11 +90,9 @@ def dau_trang(dang):
         return "".join('<a href="/%s/"%s>%s</a>' % (s, ' class="dang" aria-current="page"' if s == dang else "", t) for s, t in ds)
     dt = '<a href="/"%s>Trang chủ</a>' % (' class="dang"' if dang == "" else "") + menu(MENU_TRAI + MENU_PHAI)
     return f"""<header class="top" id="top">
+  <a class="logo" href="/" aria-label="Loop Production – trang chủ"><b>Loop Production</b><i>Wedding Journalism</i></a>
+  <nav class="menu" aria-label="Menu chính">{menu(MENU_TRAI + MENU_PHAI)}</nav>
   <button class="moMenu" id="moMenu" type="button" aria-label="Mở menu" aria-controls="menuDt" aria-expanded="false"><i></i><i></i><i></i></button>
-  <nav class="menu" aria-label="Menu trái">{menu(MENU_TRAI)}</nav>
-  <a class="logo" href="/" aria-label="Loop Production – trang chủ"><b>Loop Production</b><i>Particular Loop</i></a>
-  <nav class="menu phai" aria-label="Menu phải">{menu(MENU_PHAI)}</nav>
-  <span></span>
 </header>
 <nav class="menuDt" id="menuDt" aria-label="Menu">
   <button class="dong" id="dongMenu" type="button" aria-label="Đóng menu">×</button>
