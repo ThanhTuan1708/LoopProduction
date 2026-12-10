@@ -1,0 +1,39 @@
+rules_version = '2';
+// Luật bảo mật Firestore cho web Loop Production (dán vào Firebase Console → Firestore → Rules).
+//   cong_khai/lich, cong_khai/video : ai cũng đọc được (lịch, ưu đãi, video), chỉ admin sửa
+//   yeu_cau/*                       : khách tạo được yêu cầu đặt lịch (dữ liệu được kiểm tra), chỉ admin đọc / sửa / xoá
+//   quan_tri/<uid>                  : danh sách admin, chỉ tạo trong Firebase Console
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function laAdmin() {
+      return request.auth != null && exists(/databases/$(database)/documents/quan_tri/$(request.auth.uid));
+    }
+    function chuoi(x, toiDa) {
+      return x is string && x.size() <= toiDa;
+    }
+
+    match /cong_khai/{tai_lieu} {
+      allow read: if true;
+      allow write: if laAdmin();
+    }
+
+    match /yeu_cau/{id} {
+      allow create: if request.resource.data.keys().hasOnly(['ngay', 'ten', 'dt', 'goi', 'chi_nhanh', 'ghi', 'trang_thai', 'tao_luc'])
+        && request.resource.data.keys().hasAll(['ngay', 'ten', 'dt', 'trang_thai', 'tao_luc'])
+        && request.resource.data.ngay is string && request.resource.data.ngay.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+        && chuoi(request.resource.data.ten, 60) && request.resource.data.ten.size() > 0
+        && request.resource.data.dt is string && request.resource.data.dt.matches('[+]?[0-9]{9,12}')
+        && (!('goi' in request.resource.data) || chuoi(request.resource.data.goi, 40))
+        && (!('chi_nhanh' in request.resource.data) || chuoi(request.resource.data.chi_nhanh, 80))
+        && (!('ghi' in request.resource.data) || chuoi(request.resource.data.ghi, 500))
+        && request.resource.data.trang_thai == 'cho'
+        && request.resource.data.tao_luc is timestamp;
+      allow read, update, delete: if laAdmin();
+    }
+
+    match /quan_tri/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow write: if false;
+    }
+  }
+}

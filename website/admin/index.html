@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Quản trị · Loop Production</title>
+<link rel="icon" href="/anh/logo-bieu-tuong.png" type="image/png">
+<link rel="stylesheet" href="/phong.css?v=9eab890edc">
+<link rel="stylesheet" href="/chung.css?v=08690c0bf8">
+<link rel="stylesheet" href="/admin.css?v=a8d8f96bdb">
+</head>
+<body class="admin">
+<main class="ad">
+  <header class="ad-dau"><a class="ad-logo" href="/">LOOP PRODUCTION</a><span>Quản trị</span>
+    <span class="ad-email" id="adEmail"></span><button class="ad-nut phu" id="adThoat" type="button" hidden>Đăng xuất</button></header>
+
+  <section class="ad-hop" id="chuaCauHinh" hidden>
+    <h1>Chưa kết nối Firebase</h1>
+    <p>Trang quản trị cần một dự án Firebase. Làm theo tệp <b>HUONG-DAN-ADMIN.md</b> trong repo, dán cấu hình vào <code>FIREBASE</code> trong <code>website/xay.py</code> rồi dựng lại web.</p>
+  </section>
+
+  <section class="ad-hop" id="dangNhap" hidden>
+    <h1>Đăng nhập quản trị</h1>
+    <form id="formDN">
+      <input type="email" name="email" placeholder="Email" autocomplete="username" required>
+      <input type="password" name="mk" placeholder="Mật khẩu" autocomplete="current-password" required>
+      <button class="ad-nut" type="submit">Đăng nhập</button><button class="ad-lien" id="quenMk" type="button">Quên mật khẩu</button>
+    </form>
+    <p id="baoDN" role="status"></p>
+  </section>
+
+  <section class="ad-hop" id="khongQuyen" hidden>
+    <h1>Tài khoản chưa có quyền quản trị</h1>
+    <p>Trong Firebase Console → Firestore, tạo tài liệu <code>quan_tri/<span id="adUid"></span></code> (để trống cũng được) rồi tải lại trang.</p>
+  </section>
+
+  <section id="bang" hidden>
+    <nav class="ad-tab"><button type="button" data-tab="yc" class="dang">Yêu cầu đặt lịch<b id="demYc"></b></button><button type="button" data-tab="lich">Lịch &amp; ưu đãi</button><button type="button" data-tab="video">Video</button></nav>
+
+    <div id="tab-yc">
+      <div class="ad-loc"><label>Hiện: <select id="locYc"><option value="cho">Chờ duyệt</option><option value="duyet">Đã duyệt</option><option value="tu_choi">Từ chối</option><option value="">Tất cả</option></select></label></div>
+      <div id="dsYc"></div>
+    </div>
+
+    <div id="tab-lich" hidden>
+      <div class="ad-hai">
+        <div class="ad-khoi">
+          <div class="ad-lich-dau"><button class="ad-nut phu" id="adLui" type="button" aria-label="Tháng trước">‹</button><h3 id="adThang"></h3><button class="ad-nut phu" id="adToi" type="button" aria-label="Tháng sau">›</button></div>
+          <div class="ad-thu"><span>T2</span><span>T3</span><span>T4</span><span>T5</span><span>T6</span><span>T7</span><span>CN</span></div>
+          <div class="ad-ngay" id="adNgay"></div>
+          <p class="ad-ghi">Bấm một ngày để đánh dấu kín lịch hoặc đặt ưu đãi riêng. Nền vàng nhạt: ngày thường có ưu đãi.</p>
+        </div>
+        <div>
+          <div class="ad-khoi">
+            <h3 id="adNgayChon">Chọn một ngày trên lịch</h3>
+            <div id="adNgayForm" hidden>
+              <label><input type="checkbox" id="adKin"> Đã kín lịch (khách không chọn được)</label>
+              <input id="adGiamR" maxlength="60" placeholder="Giảm giá riêng ngày này (VD: Giảm 3.000.000đ)">
+              <input id="adQuaR" maxlength="60" placeholder="Quà tặng riêng (VD: Tặng Flycam)">
+              <button class="ad-nut" id="adLuuNgay" type="button">Lưu ngày này</button>
+              <p class="ad-ghi" id="adNgayYc"></p>
+            </div>
+          </div>
+          <div class="ad-khoi">
+            <h3>Ưu đãi ngày thường</h3>
+            <div id="adThu"></div>
+            <input id="adGiam" maxlength="60" placeholder="Giảm giá (VD: Giảm 2.000.000đ)">
+            <input id="adQua" maxlength="60" placeholder="Quà tặng (VD: Tặng album 30x30)">
+            <button class="ad-nut" id="adLuuUu" type="button">Lưu ưu đãi</button>
+            <p class="ad-ghi">Chữ này hiện ngay trên ô ngày của lịch đặt lịch. Để trống: lịch ghi "Giảm giá · Quà tặng".</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="tab-video" hidden>
+      <div class="ad-khoi">
+        <h3>Thêm video vào trang Sản phẩm</h3>
+        <form id="formVd">
+          <input type="url" name="url" placeholder="Link video TikTok / Facebook / YouTube" required>
+          <input name="ten" maxlength="100" placeholder="Tên hiện dưới video (VD: Phim cưới Huy &amp; Bảo Trâm)">
+          <button class="ad-nut" type="submit">Thêm video</button>
+        </form>
+      </div>
+      <div class="ad-khoi"><h3>Video đang hiện</h3><ol id="dsVd"></ol></div>
+    </div>
+  </section>
+  <p class="ad-bao" id="adBao" role="status"></p>
+</main>
+<script>window.LOOP_FB={};</script>
+<script type="module" src="/admin.js?v=fa4c21e0a0"></script>
+</body>
+</html>

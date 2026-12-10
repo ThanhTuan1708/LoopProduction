@@ -153,6 +153,69 @@
       });
   };
 
+  /* nút tròn nổi: bấm mở danh sách Đặt lịch / Zalo / Gọi / Facebook / TikTok; bấm ra ngoài hoặc Esc là đóng */
+  if ($('noiNut')) {
+    var noi = $('noi'), noiDs = $('noiDs'), noiNut = $('noiNut');
+    var datNoi = function (mo) {
+      noi.classList.toggle('mo', mo); noiDs.hidden = !mo; noiNut.setAttribute('aria-expanded', mo ? 'true' : 'false');
+      noiNut.setAttribute('aria-label', mo ? 'Đóng' : 'Mở nút đặt lịch và liên hệ');
+    };
+    noiNut.onclick = function () { datNoi(noiDs.hidden); };
+    document.addEventListener('click', function (e) { if (!noiDs.hidden && !noi.contains(e.target)) datNoi(false); });
+    addEventListener('keydown', function (e) { if (e.key === 'Escape' && !noiDs.hidden) { datNoi(false); noiNut.focus(); } });
+  }
+
+  /* VIDEO (trang Sản phẩm): link TikTok / Facebook / YouTube -> khung phát ngay trên trang.
+     Danh sách: data-video (cố định trong HTML) + video admin thêm (window.LOOP_VIDEO_THEM, nếu có Firebase). */
+  var khungVideo = function (v) {
+    var url = typeof v === 'string' ? v : v.url, ten = typeof v === 'string' ? '' : (v.ten || ''), m, src = '', doc = true;
+    if ((m = /tiktok\.com\/.*\/video\/(\d+)/.exec(url))) src = 'https://www.tiktok.com/embed/v2/' + m[1];
+    else if ((m = /(?:youtu\.be\/|v=|\/shorts\/|\/embed\/)([\w-]{11})/.exec(url))) { src = 'https://www.youtube-nocookie.com/embed/' + m[1]; doc = /\/shorts\//.test(url); }
+    else if (/facebook\.com|fb\.watch/.test(url)) { src = 'https://www.facebook.com/plugins/video.php?show_text=false&href=' + encodeURIComponent(url); doc = /\/reel/.test(url); }
+    if (!src) return null;
+    var d = document.createElement('div'); d.className = 'vd' + (doc ? '' : ' ngang');
+    var f = document.createElement('iframe'); f.src = src; f.loading = 'lazy'; f.title = ten || 'Video Loop Production';
+    f.allow = 'autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share'; f.allowFullscreen = true;
+    d.appendChild(f);
+    if (ten) { var p = document.createElement('p'); p.textContent = ten; d.appendChild(p); }
+    return d;
+  };
+  var veVideo = function () {
+    var ds = $('dsVideo'); if (!ds) return;
+    var cac = [];
+    try { cac = JSON.parse(ds.getAttribute('data-video') || '[]'); } catch (e) {}
+    cac = cac.concat(window.LOOP_VIDEO_THEM || []);
+    ds.innerHTML = '';
+    cac.forEach(function (v) { var k = khungVideo(v); if (k) ds.appendChild(k); });
+    if ($('trongVideo')) $('trongVideo').hidden = ds.children.length > 0;
+  };
+  veVideo();
+  window.LOOP_VE_VIDEO = veVideo;
+
+  /* CONTENT: kênh TikTok + trang Facebook, chỉ tải khi khách cuộn tới (mã nhúng của hai mạng xã hội khá nặng) */
+  var nhung = function (o) {
+    var loai = o.getAttribute('data-nhung'), url = o.getAttribute('data-url');
+    o.classList.add('xong');
+    if (loai === 'tiktok') {
+      var ten = url.split('@')[1];
+      o.innerHTML = '<blockquote class="tiktok-embed" cite="' + url + '" data-unique-id="' + ten + '" data-embed-type="creator" style="max-width:500px;min-width:288px">' +
+        '<section><a target="_blank" rel="noopener" href="' + url + '?refer=creator_embed">@' + ten + '</a></section></blockquote>';
+      var s = document.createElement('script'); s.async = true; s.src = 'https://www.tiktok.com/embed.js'; document.body.appendChild(s);
+    } else if (loai === 'facebook') {
+      var w = Math.max(280, Math.min(500, Math.round(o.clientWidth || 500)));
+      o.innerHTML = '<iframe src="https://www.facebook.com/plugins/page.php?href=' + encodeURIComponent(url) + '&tabs=timeline&width=' + w +
+        '&height=700&small_header=true&adapt_container_width=true&hide_cover=false&show_facepile=false" width="' + w + '" height="700" style="max-width:100%" ' +
+        'scrolling="no" allowfullscreen allow="clipboard-write; encrypted-media; picture-in-picture; web-share" title="Trang Facebook Loop Production" loading="lazy"></iframe>';
+    }
+  };
+  var cacNhung = document.querySelectorAll('.nhung[data-nhung]');
+  if (cacNhung.length) {
+    if ('IntersectionObserver' in window) {
+      var ioN = new IntersectionObserver(function (ds) { ds.forEach(function (d) { if (d.isIntersecting) { ioN.unobserve(d.target); nhung(d.target); } }); }, { rootMargin: '400px 0px' });
+      Array.prototype.forEach.call(cacNhung, function (o) { ioN.observe(o); });
+    } else Array.prototype.forEach.call(cacNhung, nhung);
+  }
+
   /* form liên hệ: trang tĩnh, KHÔNG lưu dữ liệu khách; gom tin nhắn, chép sẵn rồi mở Zalo */
   if ($('form')) $('form').onsubmit = function (e) {
     e.preventDefault();
