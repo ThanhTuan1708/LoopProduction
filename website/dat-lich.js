@@ -19,6 +19,13 @@
 
   var ma = function (d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); };
   var dep = function (d) { return THU[d.getDay()] + ', ' + d.getDate() + '/' + (d.getMonth() + 1) + '/' + d.getFullYear(); };
+  /* lịch mẫu (C.gia_lap): ngày "đã kín lịch" cố định theo ngày (không đổi khi tải lại), cuối tuần kín nhiều hơn ngày thường */
+  var bam = function (k) { var h = 2166136261; for (var i = 0; i < k.length; i++) { h ^= k.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) % 100; };
+  var kinMau = function (d) {
+    if (!C.gia_lap || d < hom || d - hom > 270 * 864e5) return false;
+    var t = d.getDay(), gan = (d - hom) < 60 * 864e5;          // 2 tháng tới kín nhiều hơn
+    return bam(ma(d)) < (t === 0 || t === 6 ? (gan ? 70 : 45) : t === 5 ? 25 : (gan ? 14 : 7));
+  };
   var uuCua = function (d) {      // ưu đãi của một ngày: riêng ngày đó, không thì ưu đãi ngày thường
     var r = D.rieng[ma(d)];
     if (r && (r.giam || r.qua)) return r;
@@ -51,7 +58,7 @@
       b.type = 'button';
       b.innerHTML = '<b>' + d.getDate() + '</b>';
       if (d < hom) { b.className = 'qua-khu'; b.disabled = true; }
-      else if (D.da_dat[k]) { b.className = 'kin'; b.disabled = true; b.innerHTML += '<small>Đã kín lịch</small>'; nhan.push('đã kín lịch'); }
+      else if (D.da_dat[k] || kinMau(d)) { b.className = 'kin'; b.disabled = true; b.innerHTML += '<small>Đã kín lịch</small>'; nhan.push('đã kín lịch'); }
       else if (uu) {
         b.className = 'uu';
         if (uu.giam) b.innerHTML += '<small></small>'; if (uu.qua) b.innerHTML += '<small class="qua"></small>';

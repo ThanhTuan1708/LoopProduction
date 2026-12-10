@@ -32,6 +32,7 @@ DIEN_THOAI = "+84989022432"
 ANH_CHIA_SE = "/anh/chia-se.jpg"          # ảnh hiện khi gửi link qua Zalo / Facebook (1200x630, cắt từ bộ Tứ Thời & Hồng Phúc)
 FACEBOOK = "https://www.facebook.com/loopproduction.vn"
 TIKTOK = "https://www.tiktok.com/@loopproduction.vn"
+YOUTUBE = "https://www.youtube.com/@LoopProduction"
 ZALO = "https://zalo.me/0989022432"
 ANH_DN = []                                # ảnh của studio cho dữ liệu doanh nghiệp (main điền: ảnh bìa các đám cưới)
 # CHI NHÁNH: "map" viết đúng kiểu Google Maps ghi ("Đ." + "Việt Nam") thì bản đồ mới cắm ghim đỏ đúng số nhà
@@ -53,7 +54,10 @@ Q_MAP = quote(DIA_CHI_MAP)
 # chưa hiện ngày đã đặt, khách gửi yêu cầu qua Zalo.
 FIREBASE = {}
 NGAY_THUONG = [1, 2, 3, 4]                 # thứ 2 – thứ 5 (0 = chủ nhật): ngày thường có ưu đãi giảm giá + quà tặng
-UU_DAI_MAC_DINH = {"giam": "", "qua": ""}  # chữ ưu đãi khi chưa có admin (admin sửa trong trang /admin/)
+UU_DAI_MAC_DINH = {"giam": "", "qua": ""}
+# Lịch mẫu: tự đánh dấu một số ngày "đã kín lịch" (chủ yếu thứ 7, chủ nhật) để lịch trông như thật khi chưa có dữ liệu.
+# Ngày đã đặt thật (admin duyệt trong /admin/) luôn được cộng thêm. Có dữ liệu thật rồi thì đổi thành False.
+GIA_LAP_LICH = True  # chữ ưu đãi khi chưa có admin (admin sửa trong trang /admin/)
 
 # ---------- CHỦ ĐỀ ẢNH ----------
 # Mỗi bộ ảnh trong anh/chu-de/<mã>/ (tạo bằng lam_chu_de.py) là một chủ đề: ảnh toàn trang + màu lấy từ ảnh.
@@ -95,7 +99,7 @@ def doanh_nghiep():
         "address": {"@type": "PostalAddress", **CHI_NHANH[0]["dc"]},
         "hasMap": "https://www.google.com/maps/search/?api=1&query=" + Q_MAP,
         "areaServed": [{"@type": "City", "name": "Thành phố Hồ Chí Minh"}, {"@type": "AdministrativeArea", "name": "Tây Ninh (Long An cũ)"}],
-        "sameAs": [FACEBOOK, TIKTOK, ZALO],
+        "sameAs": [FACEBOOK, TIKTOK, YOUTUBE, ZALO],
         "department": [chi_nhanh_ld(c) for c in CHI_NHANH[1:]],
         "makesOffer": [{"@type": "Offer", "name": "Gói phóng sự cưới " + t, "price": str(g), "priceCurrency": "VND"}
                        for t, g in (("Basic", 10000000), ("Standard", 15000000), ("Premium", 20000000), ("Signature", 35000000))],
@@ -284,7 +288,7 @@ def chan_trang():
     <b>Facebook</b>: <a href="{FACEBOOK}" target="_blank" rel="noopener">fb.com/loopproduction.vn</a><br>
     <b>TikTok</b>: <a href="{TIKTOK}" target="_blank" rel="noopener">@loopproduction.vn</a></div>
   <div class="cot"><a href="/gioi-thieu/">Giới thiệu</a><a href="/san-pham/">Sản phẩm</a><a href="/dich-vu/">Dịch vụ</a><a href="/dat-lich/">Đặt lịch</a></div>
-  <div class="cot"><a href="/bang-gia/">Bảng giá</a><a href="/anh-cuoi/">Ảnh cưới</a><a href="/lien-he/">Liên hệ</a><a href="/san-pham/#content">Video &amp; content</a></div>
+  <div class="cot"><a href="/bang-gia/">Bảng giá</a><a href="/anh-cuoi/">Ảnh cưới</a><a href="/lien-he/">Liên hệ</a><a href="/san-pham/#video">Video</a><a href="/bai-viet/">Bài viết</a></div>
   <div class="ban-quyen">© Loop Production · Chuyên phóng sự cưới</div>
 </footer>
 """
@@ -319,7 +323,7 @@ def dai_cta(tieu, chu, nut_chu, href):
 """
 
 
-TEN_TRANG = {"": "Trang chủ", **dict(MENU_TRAI + MENU_PHAI), "dat-lich": "Đặt lịch"}
+TEN_TRANG = {"": "Trang chủ", **dict(MENU_TRAI + MENU_PHAI), "dat-lich": "Đặt lịch", "bai-viet": "Bài viết"}
 
 
 # ---------- TRANG RIÊNG CHO TỪNG ĐÁM CƯỚI (/san-pham/<mã>/): mỗi trang một cơ hội lên Google ----------
@@ -377,7 +381,7 @@ def trang_dam_cuoi(cd, cac):
         doan += '<p class="dia-diem"><b>Địa điểm</b>: %s</p>' % e(cd["dia_diem"])
     if cd.get("nguon"):
         doan += f'<p class="nguon"><a href="{e(cd["nguon"])}" target="_blank" rel="noopener">Xem bài đăng trên Facebook Loop Production</a></p>'
-    luoi = "".join(f'<a href="/anh/chu-de/{ma}/{a}.jpg" data-w="{w}" data-h="{h}"><img src="/anh/chu-de/{ma}/{a}-nho.jpg" alt="Phóng sự cưới {e(ten)} – ảnh {i} – Loop Production" loading="lazy" decoding="async" width="{w}" height="{h}"></a>'
+    luoi = "".join(f'<a href="/anh/chu-de/{ma}/{a}.jpg" data-w="{w}" data-h="{h}" style="--r:{w / h:.3f}"><img src="/anh/chu-de/{ma}/{a}-nho.jpg" alt="Phóng sự cưới {e(ten)} – ảnh {i} – Loop Production" loading="lazy" decoding="async" width="{w}" height="{h}"></a>'
                    for i, (a, w, h) in enumerate(anh, 1))
     than = (banner(e(ten), "Album phóng sự cưới · %d ảnh" % len(anh), "chu-de/%s/%s" % (ma, b[0]), ma, vet=[("Sản phẩm", "/san-pham/")])
             + f"""<section class="cau-chuyen">
@@ -408,6 +412,74 @@ def trang_dam_cuoi(cd, cac):
     return tieu_de, mo_ta, than, seo
 
 
+# ---------- BÀI VIẾT (/bai-viet/<mã>/): kịch bản ngày cưới viết từ từng bộ ảnh (nguon/bai-viet.json) ----------
+BAI = []          # [(bài, chủ đề)] main điền, mới nhất trước
+
+
+def the_bai(bv, cd):
+    b = anh_bia(cd)
+    return f"""
+    <a class="bv hien-dan" href="/bai-viet/{bv['id']}/"><div class="o-anh"><img src="/anh/chu-de/{cd['id']}/{b[0]}-nho.jpg" alt="{e(bv['tieu'])}" loading="lazy" decoding="async" width="{b[1]}" height="{b[2]}"></div>
+      <span class="bv-ngay">{e(cd.get('ngay', ''))}</span><h3>{e(bv['tieu'])}</h3><p>{e(rut_gon(bv['mo'], 130))}</p><span class="bv-doc">Đọc bài viết</span></a>"""
+
+
+def khoi_bai(tieu="Bài viết", phu="Kịch bản những ngày cưới Loop đã đồng hành, kể lại qua từng bộ ảnh.", so=3, bo=None, hat=""):
+    """Khối thẻ bài viết cuối trang; hat: mỗi trang hiện một nhóm bài khác nhau (cố định theo trang)."""
+    ds = [x for x in BAI if x[0]["id"] != bo]
+    if not ds:
+        return ""
+    lech = int(hashlib.md5(hat.encode()).hexdigest(), 16) % len(ds) if hat else 0
+    chon = (ds[lech:] + ds[:lech])[:so]
+    return f"""<section class="bai-viet-cuoi">
+  <h2 class="tieu hien-dan">{tieu}</h2>
+  <p class="phu-de hien-dan">{phu}</p>
+  <div class="luoi-bv">{"".join(the_bai(bv, cd) for bv, cd in chon)}
+  </div>
+  <div class="giua hien-dan"><a class="nut" href="/bai-viet/">Xem tất cả bài viết</a></div>
+</section>
+"""
+
+
+def trang_bai(bv, cd):
+    ma, anh, duong = cd["id"], cd["anh"], "/bai-viet/%s/" % bv["id"]
+    b = anh_bia(cd)
+    muc = bv["muc"]
+    # mỗi đoạn một ảnh, rải đều trong bộ (bỏ ảnh bìa)
+    con = [a for a in anh if a[0] != b[0]]
+    hinh = [con[(i + 1) * len(con) // (len(muc) + 1)] for i in range(len(muc))] if con else []
+    than_bai = ""
+    for i, (h2, doan) in enumerate(muc):
+        than_bai += f"\n    <h2>{e(h2)}</h2>\n    <p>{e(doan)}</p>"
+        if i < len(hinh):
+            a, w, h = hinh[i]
+            than_bai += (f'\n    <figure class="{"doc" if h > w else "ngang"}"><a href="/anh/chu-de/{ma}/{a}.jpg" data-w="{w}" data-h="{h}">'
+                         f'<img src="/anh/chu-de/{ma}/{a}-nho.jpg" alt="{e(h2)} – {e(cd["ten"])} – Loop Production" loading="lazy" decoding="async" width="{w}" height="{h}"></a></figure>')
+        if i == 1 and bv.get("youtube"):
+            than_bai += (f'\n    <div class="vd bai-vd"><iframe src="https://www.youtube-nocookie.com/embed/{e(bv["youtube"])}?rel=0" title="Phim cưới {e(cd["ten"])}" loading="lazy" '
+                         'allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>')
+    than = (banner(e(bv["tieu"]), "", "chu-de/%s/%s" % (ma, b[0]), "bai-viet", vet=[("Bài viết", "/bai-viet/")])
+            + f"""<article class="bai">
+  <div class="bai-nd">
+    <p class="bai-thong-tin">Loop Production · {e(cd.get('ngay', ''))} · Bộ ảnh <a href="/san-pham/{ma}/">{e(cd['ten'])}</a></p>
+    <p class="bai-mo">{e(bv['mo'])}</p>{than_bai}
+    <div class="bai-cuoi">
+      <a class="nut" href="/san-pham/{ma}/">Xem trọn bộ {len(anh)} ảnh</a><a class="nut" href="/dat-lich/">Đặt lịch ngày cưới</a>
+    </div>
+  </div>
+</article>
+""" + khoi_bai("Bài viết khác", "Những ngày cưới khác Loop đã kể lại qua ống kính.", bo=bv["id"], hat=bv["id"]))
+    studio = {"@type": "Organization", "@id": tuyet("/#studio"), "name": TEN_STUDIO, "url": tuyet("/")}
+    ld = {"@context": "https://schema.org", "@type": "BlogPosting", "headline": bv["tieu"], "description": rut_gon(bv["mo"], 160),
+          "image": [tuyet("/anh/chu-de/%s/%s.jpg" % (ma, b[0]))], "author": studio, "publisher": studio, "inLanguage": "vi",
+          "mainEntityOfPage": tuyet(duong)}
+    if ngay_iso(cd):
+        ld["datePublished"] = ngay_iso(cd)
+    seo = {"dang": "bai-viet", "anh": ("/anh/chu-de/%s/%s.jpg" % (ma, b[0]), b[1], b[2], e(bv["tieu"])),
+           "vet": [("Bài viết", "/bai-viet/"), (bv["tieu"], duong)], "them": [ld],
+           "anh_sm": ["/anh/chu-de/%s/%s.jpg" % (ma, x[0]) for x in [b] + hinh]}
+    return e(bv["tieu"]) + " · " + TEN_STUDIO, e(rut_gon(bv["mo"], 155)), than, seo
+
+
 def ban_do():
     """Bản đồ Google (không cần khoá API) + nút chỉ đường cho từng chi nhánh. Dùng ở trang chủ và trang Liên hệ."""
     o = "".join(f"""
@@ -430,16 +502,71 @@ def ban_do():
 # ---------- VIDEO & CONTENT (trang Sản phẩm) ----------
 # Video riêng hiện ở mục Video: link TikTok / Facebook / YouTube. Admin thêm / xoá trong /admin/ (Firebase);
 # danh sách dưới đây là video cố định trong HTML (để trống cũng được: mục Content vẫn hiện kênh TikTok + Facebook).
-VIDEO = []
+VIDEO = [
+    {"url": "https://www.youtube.com/watch?v=04QtEK4Xck8", "ten": "Phóng sự cưới | Nhi & Diệu 13/01/2026"},
+    {"url": "https://www.youtube.com/watch?v=ZkTS-AveBdo", "ten": "Phóng sự cưới | Ngân + Kiên"},
+    {"url": "https://www.youtube.com/watch?v=Vs5ZnVyeY9U", "ten": "Phóng sự cưới | Vinh + My"},
+    {"url": "https://www.youtube.com/watch?v=CRobv6efRo8", "ten": "Phim cưới Tân Hôn | My + Vinh 30.11.2025"},
+    {"url": "https://www.youtube.com/watch?v=KK9z0gOaVHg", "ten": "Phim cưới Vu Quy | My + Vinh 29.11.2025"},
+    {"url": "https://www.youtube.com/watch?v=pPtYeQW4J_E", "ten": "Phim cưới truyền thống | Ngọc + Minh"},
+    {"url": "https://www.youtube.com/watch?v=seCDLAJHcmA", "ten": "Lễ Hôn Phối | Giang & Thơ"},
+    {"url": "https://www.youtube.com/watch?v=Wkt7sp--Sfw", "ten": "Phim cưới sáng quay trưa phát nhà hàng"},
+    {"url": "https://www.youtube.com/watch?v=r1SZbmIZUYE", "ten": "Phóng sự cưới | Minh Thái & Mỹ Viên"},
+    {"url": "https://www.youtube.com/watch?v=ElwgoY0JVjE", "ten": "Same Day Edit cô dâu quận 4"},
+    {"url": "https://www.youtube.com/watch?v=TWigPWFnHRw", "ten": "Phóng sự cưới | Phát + Tâm 21.01.2024"},
+    {"url": "https://www.youtube.com/watch?v=_UIg-zz26IE", "ten": "Phóng sự cưới | Duy + Thảo 14.10.2023"},
+    {"url": "https://www.youtube.com/watch?v=fceRCOuEupc", "ten": "Phóng sự cưới | Khanh + Vy"},
+    {"url": "https://www.youtube.com/watch?v=NawLe4fvyJM", "ten": "Phóng sự cưới sáng quay chiều phát"},
+    {"url": "https://www.youtube.com/watch?v=NlqwojOTXrQ", "ten": "Phóng sự ngày cưới | Thảo + Thiên"},
+    {"url": "https://www.youtube.com/watch?v=raCz4NtZ8wM", "ten": "Đính hôn | Thảo + Thiên"},
+    {"url": "https://www.youtube.com/watch?v=3Q0-ggvaYRY", "ten": "Phóng sự đính hôn | Trung + Thảo"},
+    {"url": "https://www.youtube.com/watch?v=jWcRTOG7YyY", "ten": "Phim cưới truyền thống | Duy Vũ + Minh Chân"},
+    {"url": "https://www.youtube.com/watch?v=BKEwXdq4J3U", "ten": "Phim phóng sự cưới Bật Tình Yêu Lên"},
+    {"url": "https://www.youtube.com/watch?v=lrfykkcs768", "ten": "Same Day Edit 18.02.2023"},
+    {"url": "https://www.youtube.com/watch?v=_kF39OppPMA", "ten": "Pre wedding | Hạnh + Nghĩa"},
+    {"url": "https://www.youtube.com/watch?v=ucYUADSpLcs", "ten": "Pre wedding film | Thảo & Trung"},
+    {"url": "https://www.youtube.com/watch?v=8fDp2f8ueeI", "ten": "Pre wedding Sài Gòn | Vy + Tuấn"},
+    {"url": "https://www.tiktok.com/@loopproduction.vn/video/7369435539956600071", "ten": "Cô dâu quận 4 mãi đỉnh", "bia": "/anh/video/tiktok-7369435539956600071.jpg"},
+    {"url": "https://www.tiktok.com/@loopproduction.vn/video/7382774795408035077", "ten": "Phóng sự cưới sáng quay chiều phát", "bia": "/anh/video/tiktok-7382774795408035077.jpg"},
+    {"url": "https://www.tiktok.com/@loopproduction.vn/video/7579259642178718984", "ten": "Vạn vật như muốn ta bên nhau", "bia": "/anh/video/tiktok-7579259642178718984.jpg"},
+    {"url": "https://www.tiktok.com/@loopproduction.vn/video/7489664575822941495", "ten": "Thánh lễ hôn phối Công giáo", "bia": "/anh/video/tiktok-7489664575822941495.jpg"},
+    {"url": "https://www.tiktok.com/@loopproduction.vn/video/7384293058570996997", "ten": "Quay lễ nhà thờ rồi chạy lên nhà hàng", "bia": "/anh/video/tiktok-7384293058570996997.jpg"},
+    {"url": "https://www.tiktok.com/@loopproduction.vn/video/7386650603084090630", "ten": "Phóng sự đính hôn", "bia": "/anh/video/tiktok-7386650603084090630.jpg"},
+    {"url": "https://www.tiktok.com/@loopproduction.vn/video/7385152529220357381", "ten": "Pre wedding Phú Quý", "bia": "/anh/video/tiktok-7385152529220357381.jpg"},
+    {"url": "https://www.tiktok.com/@loopproduction.vn/video/7386681160249773317", "ten": "Pre wedding film Vy & Tú", "bia": "/anh/video/tiktok-7386681160249773317.jpg"},
+    {"url": "https://www.tiktok.com/@loopproduction.vn/video/7384287166144220421", "ten": "Tình yêu vượt thời gian", "bia": "/anh/video/tiktok-7384287166144220421.jpg"},
+    {"url": "https://www.tiktok.com/@loopproduction.vn/video/7311985888735546642", "ten": "Khi nào bạn thấy an tâm bên người ấy?", "bia": "/anh/video/tiktok-7311985888735546642.jpg"},
+    {"url": "https://www.tiktok.com/@loopproduction.vn/video/7579058083549154567", "ten": "Same Day Edit: sáng quay, chiều chiếu", "bia": "/anh/video/tiktok-7579058083549154567.jpg"},
+    {"url": "https://www.facebook.com/loopproduction.vn/videos/1193526739568491", "ten": "Phim cưới sáng quay – chiều phát"},
+    {"url": "https://www.facebook.com/loopproduction.vn/videos/1789087668474628", "ten": "Phim phóng sự cưới 2026"},
+    {"url": "https://www.facebook.com/loopproduction.vn/videos/857304773493262", "ten": "Same Day Edit: sáng quay, chiều phát"},
+    {"url": "https://www.facebook.com/loopproduction.vn/videos/1396744778031100", "ten": "Phim cưới sáng quay chiều phát"},
+    {"url": "https://www.facebook.com/loopproduction.vn/videos/1521399865200937", "ten": "Tình yêu không có rào cản"},
+    {"url": "https://www.facebook.com/loopproduction.vn/videos/1195200898687056", "ten": "Lễ hôn phối"},
+    {"url": "https://www.facebook.com/loopproduction.vn/videos/27200274169587014", "ten": "Phóng sự ngày cưới"},
+    {"url": "https://www.facebook.com/loopproduction.vn/videos/448448364392568", "ten": "Phim phóng sự cưới Dung & Duy"},
+    {"url": "https://www.facebook.com/loopproduction.vn/videos/7521691901196841", "ten": "Thánh lễ hôn phối"},
+    {"url": "https://www.facebook.com/loopproduction.vn/videos/398757739280395", "ten": "Same Day Edit Thuỳ Vy + Nhật Đan"},
+    {"url": "https://www.facebook.com/loopproduction.vn/videos/625310409586099", "ten": "Phim phóng sự cưới Thịnh & Thanh"},
+    {"url": "https://www.facebook.com/loopproduction.vn/videos/221469213953141", "ten": "Phóng sự cưới Thành Tâm & Thuý An"},
+    {"url": "https://www.facebook.com/loopproduction.vn/videos/623907766283736", "ten": "Phóng sự cưới miền Tây"},
+    {"url": "https://www.facebook.com/loopproduction.vn/videos/1182839662360441", "ten": "Phóng sự cưới cô dâu Long Xuyên"},
+    {"url": "https://www.facebook.com/loopproduction.vn/videos/719494642951000", "ten": "Phóng sự cưới người Hoa"},
+    {"url": "https://www.facebook.com/loopproduction.vn/videos/1157831404769991", "ten": "Phóng sự cưới | Vi + Định"},
+]
 
 
 def video_content():
     du = json.dumps(VIDEO, ensure_ascii=False).replace("</", "<\\/")
     return f"""<section class="video" id="video">
   <h2 class="tieu hien-dan">Video</h2>
-  <p class="phu-de hien-dan">Phim cưới, Same Day Edit và những thước phim Loop ghi lại trong ngày vui của các cặp đôi.</p>
+  <p class="phu-de hien-dan">Phim cưới, Same Day Edit, pre-wedding và những thước phim ngắn Loop ghi lại trong ngày vui của các cặp đôi.</p>
+  <div class="vd-tab" role="tablist" aria-label="Nguồn video">
+    <button type="button" role="tab" data-nhom="youtube" aria-selected="true">Phim cưới · YouTube</button><button type="button" role="tab" data-nhom="tiktok" aria-selected="false">TikTok</button><button type="button" role="tab" data-nhom="facebook" aria-selected="false">Facebook</button>
+  </div>
   <div class="ds-video" id="dsVideo" data-video='{e(du)}'></div>
-  <p class="trong-video" id="trongVideo">Xem các video mới nhất của Loop ngay bên dưới, trên kênh TikTok và Facebook.</p>
+  <div class="giua"><button class="nut" type="button" id="themVideo">Xem thêm video</button></div>
+  <p class="vd-kenh">Xem toàn bộ trên <a href="{YOUTUBE}" target="_blank" rel="noopener">YouTube</a> · <a href="{TIKTOK}" target="_blank" rel="noopener">TikTok</a> · <a href="{FACEBOOK}" target="_blank" rel="noopener">Facebook</a></p>
 </section>
 <section class="content" id="content">
   <h2 class="tieu hien-dan">Content đám cưới</h2>
@@ -523,7 +650,7 @@ def trang_dat_lich():
 
 def dat_lich_js():
     """Cấu hình cho dat-lich.js (Firebase để trống: chưa có ngày đã đặt, yêu cầu gửi qua Zalo)."""
-    cfg = {"firebase": FIREBASE, "ngay_thuong": NGAY_THUONG, "uu_dai": UU_DAI_MAC_DINH, "zalo": ZALO}
+    cfg = {"firebase": FIREBASE, "ngay_thuong": NGAY_THUONG, "uu_dai": UU_DAI_MAC_DINH, "zalo": ZALO, "gia_lap": GIA_LAP_LICH}
     return ('<script>window.LOOP_DAT_LICH=%s;</script>\n<script src="/dat-lich.js?v=%s" defer></script>'
             % (json.dumps(cfg, ensure_ascii=False).replace("</", "<\\/"), ban("dat-lich.js")))
 
@@ -676,6 +803,8 @@ def the_seo(slug, tieu_de, mo_ta, anh=None, vet=None, them=()):
 def trang(slug, tieu_de, mo_ta, than, dang=None, cuoi="", **seo):
     """dang: mục menu được tô (mặc định = slug); cuoi: mã thêm trước </body>; seo: anh / vet / them cho the_seo.
     Mọi trang (trừ Đặt lịch, 404) kết thúc bằng dải "Đặt lịch ngày cưới" có nút Đặt lịch."""
+    if slug not in ("404", "bai-viet") and not slug.startswith("bai-viet/"):
+        than += khoi_bai(hat=slug or "trang-chu")          # bài viết cuối mọi trang
     if slug not in ("dat-lich", "404") and 'class="dat"' not in than:
         than += DAT_KHOI[0]
     return f"""<!DOCTYPE html>
@@ -720,6 +849,10 @@ def main():
     DAT_KHOI[0] = k["dat"]
     VI_TRI.update(co_anh)
     ds_chu_de, dam_cuoi = doc_chu_de(co_anh)
+    theo_ma = {cd["id"]: cd for cd in dam_cuoi}
+    with open(os.path.join(GOC, "nguon", "bai-viet.json"), encoding="utf-8") as f:
+        BAI[:] = [(bv, theo_ma[bv["id"]]) for bv in json.load(f) if bv["id"] in theo_ma]
+    BAI.sort(key=lambda x: ngay_iso(x[1]) or "", reverse=True)
     ghi_chu_de_js(ds_chu_de)
     ANH_DN[:] = ["/anh/chu-de/%s/%s.jpg" % (cd["id"], anh_bia(cd)[0]) for cd in dam_cuoi]
     # chữ mô tả ảnh (alt) lấy từ các khối nguon/: Google Hình ảnh đọc chữ này, ảnh nào chưa có thì dùng câu chung
@@ -773,6 +906,17 @@ def main():
         TRANG[SP + "/" + cd["id"]] = trang_dam_cuoi(cd, dam_cuoi)
 
     # ---------- Đặt lịch: lịch trống / đã đặt, ưu đãi ngày thường, gửi yêu cầu ----------
+    TRANG["bai-viet"] = ("Bài viết: kịch bản ngày cưới, kinh nghiệm phóng sự cưới" + ten,
+        "Bài viết của Loop Production: kịch bản từng ngày cưới Loop đã chụp, từ lễ gia tiên, rước dâu đến tiệc cưới, kèm ảnh phóng sự thật.",
+        banner("Bài viết", "Kịch bản những ngày cưới Loop đã đồng hành", "377A0751", "bai-viet")
+        + f"""<section class="bai-viet-cuoi tat-bv">
+  <div class="luoi-bv">{"".join(the_bai(bv, cd) for bv, cd in BAI)}
+  </div>
+</section>
+""", {"anh_sm": ["/anh/chu-de/%s/%s.jpg" % (cd["id"], anh_bia(cd)[0]) for _, cd in BAI]})
+    for bv, cd in BAI:
+        TRANG["bai-viet/" + bv["id"]] = trang_bai(bv, cd)
+
     TRANG["dat-lich"] = ("Đặt lịch chụp ảnh, quay phim cưới – xem lịch trống & ưu đãi" + ten,
         "Đặt lịch phóng sự cưới Loop Production: xem ngày còn trống, ngày đã kín lịch và ưu đãi ngày thường (thứ 2 – thứ 5) giảm giá, tặng quà. TP.HCM và Long An.",
         banner("Đặt lịch", "Chọn ngày cưới để xem lịch trống và ưu đãi của Loop", "bia-hon", "dat-lich") + trang_dat_lich(),
@@ -853,10 +997,10 @@ def main():
         print("đã dựng", "/" + (slug + "/" if slug else ""))
 
     # xoá trang của đám cưới đã bỏ (thư mục anh/chu-de/<mã>/ đã xoá) + trang /album/<mã>/ cũ
-    for thu_muc in (SP, "album"):
+    for thu_muc in (SP, "album", "bai-viet"):
         for d in glob.glob(os.path.join(GOC, thu_muc, "*", "index.html")):
             ma = os.path.basename(os.path.dirname(d))
-            if SP + "/" + ma not in TRANG or thu_muc == "album":
+            if thu_muc + "/" + ma not in TRANG or thu_muc == "album":
                 os.remove(d)
                 try:
                     os.rmdir(os.path.dirname(d))

@@ -21,8 +21,16 @@ Thường chạy cùng máy chủ trang khách (`TRANG/may_chu.py` phục vụ t
 - **`/san-pham/`** (trước là `/album/`, trang cũ tự chuyển hướng): bộ ảnh cưới (mỗi chủ đề một thẻ), mục **Video**, mục **Content**
   nhúng kênh TikTok @loopproduction.vn + trang Facebook (chỉ tải khi khách cuộn tới). Video: admin thêm trong `/admin/`,
   hoặc ghi cố định vào `VIDEO = [...]` trong `xay.py` (link TikTok / Facebook / YouTube).
+- **Video** (`VIDEO` trong `xay.py`): 3 tab YouTube (kênh @LoopProduction) / TikTok / Facebook, hiện dần bằng nút "Xem thêm".
+  YouTube + TikTok hiện ảnh bìa, bấm mới tải trình phát (ảnh bìa TikTok lưu ở `anh/video/`). Video Facebook phải là video
+  **cho phép nhúng** (video dùng nhạc có bản quyền sẽ báo "Unavailable" nên đã loại).
+- **`/bai-viet/`**: mỗi bộ ảnh một bài "kịch bản ngày cưới" (chữ trong `nguon/bai-viet.json`: tieu, mo, muc [[tiêu đề, đoạn]], youtube).
+  Mọi trang (trừ 404 và trang Bài viết) có khối 3 bài viết ở cuối, mỗi trang một nhóm bài khác nhau.
+  Thêm bài: thêm mục vào `bai-viet.json` với `id` = mã bộ ảnh (`anh/chu-de/<mã>/`), chạy `python xay.py`.
+- Trang bộ ảnh: lưới xếp theo hàng (mỗi hàng cao bằng nhau, lấp kín bề ngang). Mỗi bộ tối đa 60 ảnh (`lam_chu_de.py -n 60`).
 - **`/dat-lich/`** (`dat-lich.js`): lịch tháng, ngày đã kín lịch màu xám, ngày thường (thứ 2 – thứ 5, `NGAY_THUONG`) ghi giảm giá + quà
-  ngay trên ô ngày. Khách chọn ngày, điền tên + số điện thoại -> yêu cầu vào Firebase (admin duyệt). Chưa có Firebase: gửi qua Zalo.
+  ngay trên ô ngày. `GIA_LAP_LICH = True`: tự đánh dấu một số ngày mẫu đã kín (chủ yếu cuối tuần) cho lịch trông như thật;
+  có dữ liệu đặt lịch thật rồi thì đổi thành `False`. Khách chọn ngày, điền tên + số điện thoại -> yêu cầu vào Firebase (admin duyệt). Chưa có Firebase: gửi qua Zalo.
 - Mọi trang (trừ Đặt lịch, 404) kết thúc bằng dải "Đặt lịch ngày cưới" (`nguon/dat.html`); menu có nút Đặt lịch;
   nút tròn nổi (`nguon/noi.html`) bấm mở: Đặt lịch, Zalo, Gọi, Facebook, TikTok.
 - **`/admin/`** (`admin.js`, `admin.css`, Firebase): đăng nhập email + mật khẩu; duyệt / từ chối / xoá yêu cầu, bật tắt ngày kín lịch,

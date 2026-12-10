@@ -32,7 +32,7 @@
   /* XEM ẢNH LỚN ngay trên trang (album "Tất cả khoảnh khắc" + dải Gallery):
      trước đây chạm ảnh là rời trang, mở tệp JPG trơn (điện thoại: màn hình đen, không có nút quay lại).
      Giờ: mở khung xem, vuốt / phím ← → để chuyển ảnh, nút Back của điện thoại là đóng. */
-  var nhom = document.querySelectorAll('.luoi-tat, .bo-anh .dai');
+  var nhom = document.querySelectorAll('.luoi-tat, .bo-anh .dai, .bai-nd');
   if (nhom.length) {
     var hop = document.createElement('div');
     hop.className = 'xem'; hop.id = 'xemAnh'; hop.hidden = true;
@@ -165,30 +165,72 @@
     addEventListener('keydown', function (e) { if (e.key === 'Escape' && !noiDs.hidden) { datNoi(false); noiNut.focus(); } });
   }
 
-  /* VIDEO (trang Sản phẩm): link TikTok / Facebook / YouTube -> khung phát ngay trên trang.
-     Danh sách: data-video (cố định trong HTML) + video admin thêm (window.LOOP_VIDEO_THEM, nếu có Firebase). */
+  /* VIDEO (trang Sản phẩm): 3 tab YouTube / TikTok / Facebook, mỗi tab hiện dần (nút "Xem thêm").
+     YouTube: chỉ hiện ảnh bìa, bấm mới tải trình phát (nhẹ trang). Danh sách: data-video (xay.py: VIDEO)
+     + video admin thêm (window.LOOP_VIDEO_THEM, nếu có Firebase) đứng đầu. */
+  var loaiVideo = function (url) {
+    var m;
+    if ((m = /tiktok\.com\/.*\/video\/(\d+)/.exec(url))) return { nhom: 'tiktok', id: m[1] };
+    if ((m = /(?:youtu\.be\/|v=|\/shorts\/|\/embed\/)([\w-]{11})/.exec(url))) return { nhom: 'youtube', id: m[1], doc: /\/shorts\//.test(url) };
+    if (/facebook\.com|fb\.watch/.test(url)) return { nhom: 'facebook', doc: /\/reel/.test(url) };
+    return null;
+  };
   var khungVideo = function (v) {
-    var url = typeof v === 'string' ? v : v.url, ten = typeof v === 'string' ? '' : (v.ten || ''), m, src = '', doc = true;
-    if ((m = /tiktok\.com\/.*\/video\/(\d+)/.exec(url))) src = 'https://www.tiktok.com/embed/v2/' + m[1];
-    else if ((m = /(?:youtu\.be\/|v=|\/shorts\/|\/embed\/)([\w-]{11})/.exec(url))) { src = 'https://www.youtube-nocookie.com/embed/' + m[1]; doc = /\/shorts\//.test(url); }
-    else if (/facebook\.com|fb\.watch/.test(url)) { src = 'https://www.facebook.com/plugins/video.php?show_text=false&href=' + encodeURIComponent(url); doc = /\/reel/.test(url); }
-    if (!src) return null;
-    var d = document.createElement('div'); d.className = 'vd' + (doc ? '' : ' ngang');
-    var f = document.createElement('iframe'); f.src = src; f.loading = 'lazy'; f.title = ten || 'Video Loop Production';
-    f.allow = 'autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share'; f.allowFullscreen = true;
-    d.appendChild(f);
-    if (ten) { var p = document.createElement('p'); p.textContent = ten; d.appendChild(p); }
+    var url = typeof v === 'string' ? v : v.url, ten = typeof v === 'string' ? '' : (v.ten || ''), l = loaiVideo(url);
+    if (!l) return null;
+    var d = document.createElement('div'), f;
+    d.className = 'vd vd-' + l.nhom + (l.nhom === 'tiktok' || l.doc ? ' doc' : '');
+    var iframe = function (src) {
+      f = document.createElement('iframe'); f.src = src; f.loading = 'lazy'; f.title = ten || 'Video Loop Production';
+      f.allow = 'autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share; fullscreen'; f.allowFullscreen = true;
+      return f;
+    };
+    // ảnh bìa + nút phát: bấm mới tải trình phát (trang nhẹ, và vẫn xem được ảnh bìa nếu trình phát của mạng xã hội lỗi)
+    var bia = function (src, duPhong, phat) {
+      var nut = document.createElement('button');
+      nut.type = 'button'; nut.className = 'vd-bia'; nut.setAttribute('aria-label', 'Phát video: ' + (ten || l.nhom));
+      var anh = document.createElement('img'); anh.alt = ''; anh.loading = 'lazy'; anh.decoding = 'async';
+      if (duPhong) anh.onerror = function () { anh.onerror = null; anh.src = duPhong; };
+      anh.src = src;
+      nut.appendChild(anh); nut.insertAdjacentHTML('beforeend', '<span class="vd-phat" aria-hidden="true"></span>');
+      nut.onclick = function () { nut.replaceWith(iframe(phat)); };
+      d.appendChild(nut);
+    };
+    if (l.nhom === 'youtube') bia('https://i.ytimg.com/vi/' + l.id + '/hq720.jpg', 'https://i.ytimg.com/vi/' + l.id + '/hqdefault.jpg',
+                                 'https://www.youtube-nocookie.com/embed/' + l.id + '?autoplay=1&rel=0');
+    else if (l.nhom === 'tiktok') {
+      var phatTT = 'https://www.tiktok.com/player/v1/' + l.id + '?autoplay=1&description=1&music_info=0&rel=0';
+      if (v.bia) bia(v.bia, null, phatTT); else d.appendChild(iframe(phatTT.replace('autoplay=1&', '')));
+    }
+    else d.appendChild(iframe('https://www.facebook.com/plugins/video.php?show_text=false&width=560&href=' + encodeURIComponent(url)));
+    var duoi = document.createElement('p');
+    if (ten) { var t = document.createElement('span'); t.textContent = ten; duoi.appendChild(t); }
+    var mo = document.createElement('a'); mo.href = url; mo.target = '_blank'; mo.rel = 'noopener';
+    mo.textContent = l.nhom === 'youtube' ? 'YouTube ↗' : l.nhom === 'tiktok' ? 'TikTok ↗' : 'Facebook ↗';
+    duoi.appendChild(mo); d.appendChild(duoi);
     return d;
   };
+  var nhomVd = 'youtube', soVd = {}, BUOC = { youtube: 6, tiktok: 4, facebook: 4 };
   var veVideo = function () {
     var ds = $('dsVideo'); if (!ds) return;
     var cac = [];
     try { cac = JSON.parse(ds.getAttribute('data-video') || '[]'); } catch (e) {}
-    cac = cac.concat(window.LOOP_VIDEO_THEM || []);
+    cac = (window.LOOP_VIDEO_THEM || []).concat(cac);
+    var nhom = cac.filter(function (v) { var l = loaiVideo(typeof v === 'string' ? v : v.url); return l && l.nhom === nhomVd; });
+    var so = soVd[nhomVd] || BUOC[nhomVd];
+    ds.className = 'ds-video ds-' + nhomVd;
     ds.innerHTML = '';
-    cac.forEach(function (v) { var k = khungVideo(v); if (k) ds.appendChild(k); });
-    if ($('trongVideo')) $('trongVideo').hidden = ds.children.length > 0;
+    nhom.slice(0, so).forEach(function (v) { var k = khungVideo(v); if (k) ds.appendChild(k); });
+    if ($('themVideo')) $('themVideo').parentNode.hidden = nhom.length <= so;
+    document.querySelectorAll('.vd-tab button').forEach(function (b) {
+      var co = cac.some(function (v) { var l = loaiVideo(typeof v === 'string' ? v : v.url); return l && l.nhom === b.getAttribute('data-nhom'); });
+      b.hidden = !co; b.setAttribute('aria-selected', b.getAttribute('data-nhom') === nhomVd ? 'true' : 'false');
+    });
   };
+  document.querySelectorAll('.vd-tab button').forEach(function (b) {
+    b.onclick = function () { nhomVd = b.getAttribute('data-nhom'); veVideo(); };
+  });
+  if ($('themVideo')) $('themVideo').onclick = function () { soVd[nhomVd] = (soVd[nhomVd] || BUOC[nhomVd]) + BUOC[nhomVd]; veVideo(); };
   veVideo();
   window.LOOP_VE_VIDEO = veVideo;
 
