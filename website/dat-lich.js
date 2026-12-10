@@ -61,11 +61,9 @@
       else if (D.da_dat[k] || kinMau(d)) { b.className = 'kin'; b.disabled = true; b.innerHTML += '<small>Đã kín lịch</small>'; nhan.push('đã kín lịch'); }
       else if (uu) {
         b.className = 'uu';
-        if (uu.giam) b.innerHTML += '<small></small>'; if (uu.qua) b.innerHTML += '<small class="qua"></small>';
-        if (!uu.giam && !uu.qua) b.innerHTML += '<small>Giảm giá</small><small class="qua">🎁 Quà tặng</small>';
-        var sm = b.querySelectorAll('small');
-        if (uu.giam) sm[0].textContent = uu.giam;
-        if (uu.qua) sm[uu.giam ? 1 : 0].textContent = '🎁 ' + uu.qua;
+        // ô lịch: chỉ con số giảm giá (VD -10%, -2tr) và hình hộp quà; chữ đầy đủ hiện khi bấm chọn ngày
+        if (uu.giam) { var so = document.createElement('small'); so.className = 'so'; so.textContent = soNgan(uu.giam); b.appendChild(so); }
+        b.insertAdjacentHTML('beforeend', HOP);
         nhan.push('còn trống, có ưu đãi');
       } else nhan.push('còn trống');
       if (+d === +hom) b.classList.add('hom-nay');
@@ -76,6 +74,20 @@
     })(new Date(thang.getFullYear(), thang.getMonth(), n));
   };
 
+  var HOP = '<svg class="hop" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+          + '<rect x="3" y="8" width="18" height="4" rx="1"></rect><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"></path>'
+          + '<path d="M7.5 8a2.5 2.5 0 0 1 0-5C10 3 12 8 12 8s2-5 4.5-5a2.5 2.5 0 0 1 0 5"></path></svg>';
+  /* "Giảm 2.000.000đ" -> "-2tr", "Giảm 10%" -> "-10%", "500k" -> "-500k" */
+  var soNgan = function (g) {
+    var m = /(\d[\d.,]*)\s*(%|tr|triệu|k|nghìn|ngàn)?/i.exec(String(g || ''));
+    if (!m) return String(g);
+    if (m[2] === '%') return '-' + m[1] + '%';
+    var dv = (m[2] || '').toLowerCase(), n = parseFloat(m[1].replace(/[.,](?=\d{3}(\D|$))/g, '').replace(',', '.'));
+    if (dv === 'tr' || dv === 'triệu') n *= 1e6; else if (dv) n *= 1e3;
+    if (n >= 1e6) return '-' + String(Math.round(n / 1e5) / 10).replace('.', ',') + 'tr';
+    if (n >= 1e3) return '-' + Math.round(n / 1e3) + 'k';
+    return '-' + n + '%';
+  };
   var chonNgay = function (d) {
     chon = d; ve();
     $('dlNgay').textContent = 'Ngày cưới: ' + dep(d);
@@ -83,8 +95,9 @@
     if (uu) {
       h.hidden = false;
       h.innerHTML = '<b>' + (uu.thuong ? 'Ưu đãi ngày thường' : 'Ưu đãi riêng ngày này') + '</b>';
-      var dong = [uu.giam, uu.qua ? '🎁 Quà tặng: ' + uu.qua : ''].filter(Boolean);   // chữ admin nhập: chỉ gắn dạng text
-      if (!dong.length) dong = ['Giảm giá và quà tặng cho ngày thường: Loop báo chi tiết khi gọi lại.'];
+      var dong = [uu.giam ? (/giảm/i.test(uu.giam) ? uu.giam : 'Giảm ' + String(uu.giam).replace(/^-/, '')) : '',   // chữ admin nhập: chỉ gắn dạng text
+                  'Quà tặng: ' + (uu.qua || 'Loop báo chi tiết khi gọi lại')];
+      dong = dong.filter(Boolean);
       dong.forEach(function (x) { h.appendChild(document.createElement('br')); h.appendChild(document.createTextNode(x)); });
     } else h.hidden = true;
     $('nutDat').disabled = false;

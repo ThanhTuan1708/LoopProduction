@@ -193,19 +193,26 @@
   .ban-quyen { grid-column: 1 / -1; margin-top: 20px; padding-top: 22px; border-top: 1px solid var(--mint-vien); font-size: 14px; color: var(--chu-mo); text-align: center; }
 
   /* ---------- Nút liên hệ nổi ---------- */
-  .noi { position: fixed; right: 28px; bottom: 24px; z-index: 35; display: flex; align-items: center; gap: 12px; }
-  .noi-chu { padding: 6px 14px; border-radius: 8px; background: #fff; color: #111; font-size: 16px; box-shadow: 0 2px 10px rgba(0,0,0,.12); position: relative; }
-  .noi-chu::after { content: ''; position: absolute; right: -6px; top: 50%; margin-top: -6px; border: 6px solid transparent; border-right: 0; border-left-color: #fff; }
-  .noi-nut { width: 58px; height: 58px; padding: 0; border: 0; border-radius: 50%; background: var(--logo); color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer;
-             box-shadow: 0 6px 18px rgba(0,0,0,.28); animation: nhip 2.6s ease-in-out infinite; }
-  .noi-nut .dong, .noi.mo .noi-nut .mo { display: none; } .noi.mo .noi-nut .dong { display: block; } .noi.mo .noi-nut { animation: none; background: #444; }
-  .noi.mo .noi-chu { display: none; }
-  .noi-ds { position: absolute; right: 0; bottom: 72px; width: 230px; padding: 8px; border-radius: 14px; background: #fff; box-shadow: 0 10px 34px rgba(0,0,0,.18); }
-  .noi-ds a { display: flex; align-items: center; gap: 12px; padding: 11px 14px; border-radius: 10px; font-size: 16px; color: #222; }
-  .noi-ds a:hover { background: var(--mint); }
-  .noi-ds svg { flex: none; color: var(--xanh); }
-  .noi-ds .noi-dat { margin-bottom: 4px; background: var(--logo); color: #fff; font-weight: 700; }
-  .noi-ds .noi-dat svg { color: #fff; } .noi-ds .noi-dat:hover { background: #333; }
+  /* 3 nút tròn nổi: Mạng xã hội (mở Zalo / TikTok / Facebook) · Gọi điện · Đặt lịch */
+  .noi { position: fixed; right: 26px; bottom: 24px; z-index: 35; display: flex; flex-direction: column; align-items: flex-end; gap: 12px; }
+  .noi-hang { display: flex; align-items: center; gap: 10px; }
+  .noi-mxh { display: flex; gap: 10px; }
+  .noi-tron { position: relative; width: 54px; height: 54px; padding: 0; border: 0; border-radius: 50%; background: var(--logo); color: #fff;
+              display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 6px 18px rgba(0,0,0,.26); transition: transform .2s, background .2s; }
+  .noi-tron:hover { transform: scale(1.06); }
+  .noi-tron.nho { width: 46px; height: 46px; background: #fff; color: var(--logo); border: 1.5px solid var(--logo); box-shadow: 0 4px 14px rgba(0,0,0,.18); }
+  .noi-tron .zalo { font-family: var(--sans); font-size: 12.5px; font-weight: 700; letter-spacing: -.01em; }
+  .noi-dat { width: 60px; height: 60px; animation: nhip 2.6s ease-in-out infinite; }
+  #noiMxhNut .dong, #noiMxhNut[aria-expanded="true"] .mo { display: none; } #noiMxhNut[aria-expanded="true"] .dong { display: block; }
+  /* tên nút hiện khi rê chuột (máy tính) */
+  @media (hover: hover) {
+    .noi-tron::before { content: attr(data-ten); position: absolute; right: calc(100% + 10px); top: 50%; transform: translateY(-50%); padding: 5px 12px; border-radius: 6px;
+                        background: #fff; color: #0A0A0A; font-family: var(--sans); font-size: 14px; font-weight: 500; white-space: nowrap; box-shadow: 0 2px 10px rgba(0,0,0,.14);
+                        opacity: 0; pointer-events: none; transition: opacity .2s; }
+    .noi-tron:hover::before { opacity: 1; }
+    .noi-tron.nho::before { right: auto; left: 50%; top: auto; bottom: calc(100% + 8px); transform: translateX(-50%); }
+    #noiMxhNut[aria-expanded="true"]::before { display: none; }
+  }
   @keyframes nhip { 50% { box-shadow: 0 0 0 10px rgba(0,0,0,.12), 0 6px 18px rgba(0,0,0,.28); } }
 
   /* ---------- Hiện dần khi cuộn ---------- */
@@ -233,7 +240,7 @@
     .gioi-thieu .trai, .gioi-thieu .phai { padding-bottom: 50px; }
     .chuyen { height: 640px; }
     .noi-bat, .bo-anh, .gia { padding: 80px 16px 70px; }
-    .noi { right: 16px; bottom: max(16px, env(safe-area-inset-bottom)); } .noi-chu { display: none; } .noi-nut { width: 54px; height: 54px; }
+    .noi { right: 14px; bottom: max(14px, env(safe-area-inset-bottom)); gap: 10px; } .noi-tron { width: 48px; height: 48px; } .noi-dat { width: 54px; height: 54px; } .noi-tron.nho { width: 42px; height: 42px; }
     .luoi3 { grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 40px; }
     .luoi3 .cot { gap: 12px; } .luoi3 .cot:nth-child(2) { margin-top: 0; padding-top: 40px; }
     .luoi3 .cot:nth-child(3) { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; }
@@ -252,7 +259,7 @@
     .form { grid-template-columns: 1fr; }
     footer { grid-template-columns: 1fr; text-align: center; } footer .lg img { margin: 0 auto; }
   }
-  @media (prefers-reduced-motion: reduce) { .bia figure.hien img, .noi-nut { animation: none; } .hien-dan { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .bia figure.hien img, .noi-dat { animation: none; } .hien-dan { opacity: 1; transform: none; } }
 
   /* ================= Trang con (nhiều trang như HayDay) ================= */
   .menu a.dang::after { right: 0; }
@@ -436,8 +443,9 @@
   .lich-ngay button { position: relative; min-height: 86px; padding: 8px 6px 6px; border: 1px solid var(--vien); background: #fff; text-align: left; cursor: pointer;
                       display: flex; flex-direction: column; gap: 3px; font-family: var(--sans); color: var(--dam); transition: border-color .2s, background .2s; }
   .lich-ngay button b { font-size: 18px; font-weight: 700; }
-  .lich-ngay button small { font-size: 11px; line-height: 1.25; color: var(--cam-chu); font-weight: 700; }
-  .lich-ngay button small.qua { color: var(--xanh); }
+  .lich-ngay button small { font-size: 11px; line-height: 1.25; color: #0A0A0A; font-weight: 700; }
+  .lich-ngay button small.so { font-size: 14px; font-weight: 800; letter-spacing: -.01em; }
+  .lich-ngay button .hop { display: block; margin-top: 2px; color: #0A0A0A; }
   .lich-ngay button:hover:not(:disabled) { border-color: var(--xanh); }
   .lich-ngay .uu { background: color-mix(in srgb, var(--la) 9%, #fff); border-color: color-mix(in srgb, var(--la) 45%, #fff); }
   .lich-ngay .kin, .lich-ngay .qua-khu { background: #F1F1F1; color: #9A9A9A; cursor: not-allowed; }
@@ -465,7 +473,7 @@
     .video, .content { padding: 70px 14px; } .ds-video, .ds-video.ds-facebook { grid-template-columns: 1fr; } .ds-video.ds-tiktok { grid-template-columns: 1fr 1fr; gap: 10px; } .nhung { min-height: 480px; }
     .lich-dat { padding: 60px 10px; } .lich, .lich-form { padding: 16px 10px; }
     .lich-thu, .lich-ngay { gap: 3px; } .lich-ngay button { min-height: 64px; padding: 5px 3px; } .lich-ngay button b { font-size: 15px; }
-    .lich-ngay button small { font-size: 9.5px; } .lich-dau h3 { font-size: 24px; }
+    .lich-ngay button small { font-size: 9.5px; } .lich-ngay button small.so { font-size: 11.5px; } .lich-ngay button .hop { width: 12px; height: 12px; margin-top: 1px; } .lich-dau h3 { font-size: 24px; }
   }
 
   /* Trang bộ ảnh: xếp theo HÀNG đều nhau (mỗi hàng cùng chiều cao, lấp kín bề ngang -> không có khoảng trống như xếp cột) */
@@ -509,3 +517,18 @@
     .bai-viet-cuoi { padding: 70px 14px; } .luoi-bv { gap: 26px; }
     .bai { padding: 50px 16px 20px; } .bai-nd { font-size: 17px; } .bai-mo { font-size: 23px; } .bai h2 { font-size: 28px; }
   }
+
+  /* ---------- CHỮ CHỈ 2 MÀU: ĐEN (#0A0A0A, màu logo) / TRẮNG ----------
+     Đặt trên body để thắng màu chủ đề ảnh (chu-de.js gắn trên <html>): nền vẫn đổi theo chủ đề, chữ thì luôn trắng đen. */
+  body { --xanh: #0A0A0A; --xanh-dam: #000; --xanh-rgb: 10,10,10; --la: #0A0A0A; --la-rgb: 10,10,10; --cam-chu: #0A0A0A;
+         --chu: #0A0A0A; --tieu: #0A0A0A; --dam: #0A0A0A; --chu-mo: #0A0A0A; --nhat: #fff; --nhat-2: #fff; --nhat-3: #fff; }
+  footer, footer .cot a, footer b, footer a { color: #0A0A0A; }
+  .chu-ky, .gioi-thieu b, .luu-y, .them li i, .goi .tp, .mo-album input, .form input, .form select, .form textarea, .form option { color: #0A0A0A; }
+  .chuyen, .chuyen p { color: #fff; }
+  input::placeholder, textarea::placeholder { color: #0A0A0A; opacity: .45; }
+  /* lịch: chữ vẫn đen; ngày đã qua / đã kín lịch nhạt đi bằng độ mờ của cả ô, không dùng chữ xám */
+  .lich-ngay .kin, .lich-ngay .qua-khu { color: #0A0A0A; } .lich-ngay .kin small { color: #0A0A0A; }
+  .lich-ngay .qua-khu { opacity: .35; } .lich-ngay .kin { opacity: .6; }
+  /* ngày thường có ưu đãi: nền vàng nhạt (chỉ nền, chữ vẫn đen) để khác hẳn ô "đã kín lịch" màu xám */
+  .lich-ngay .uu { background: #FFF4D6; border-color: #E2C77A; } .cg-uu { background: #FFF4D6; border-color: #E2C77A !important; }
+  .dl-uu { background: #FFF8E6; border-left-color: #E2C77A; }

@@ -28,7 +28,7 @@ jobs:
       - name: Chuan bi tep (bo nguon/, xay.py, lam_chu_de.py)
         run: |
           mkdir -p _site
-          rsync -a --exclude 'nguon/' --exclude 'xay.py' --exclude 'lam_chu_de.py' --exclude 'chu-de.json' --exclude 'README.md' --exclude '__pycache__/' website/ _site/
+          rsync -a --exclude 'nguon/' --exclude 'xay.py' --exclude 'lam_chu_de.py' --exclude 'tam_anh.py' --exclude 'chu-de.json' --exclude 'README.md' --exclude '__pycache__/' website/ _site/
 
       - uses: actions/configure-pages@v6
 

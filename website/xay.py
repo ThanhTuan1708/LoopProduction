@@ -17,6 +17,23 @@ from urllib.parse import quote
 
 GOC = os.path.dirname(os.path.abspath(__file__))
 N = os.path.join(GOC, "nguon")
+# tâm ảnh (vùng khuôn mặt) do tam_anh.py tìm: {"anh/chu-de/<mã>/01": [x%, y%]} -> object-position, ảnh cắt không mất mặt
+try:
+    with open(os.path.join(N, "tam-anh.json"), encoding="utf-8") as _f:
+        TAM = {k: v for k, v in json.load(_f).items() if "#" not in k}
+except FileNotFoundError:
+    TAM = {}
+
+
+def gan_tam(html):
+    """<img src="/anh/....jpg"> có tâm ảnh -> thêm style="object-position: x% y%"."""
+    def thay(m):
+        the = m.group(0)
+        if " style=" in the:
+            return the
+        t = TAM.get(m.group(1))
+        return the[:-1] + ' style="object-position:%d%% %d%%">' % tuple(t[:2]) if t else the
+    return re.sub(r'<img\b[^>]*?\ssrc="/(anh/[^"]+?)(?:-nho)?\.jpg"[^>]*>', thay, html)
 
 MENU_TRAI = [("gioi-thieu", "Giới thiệu"), ("san-pham", "Sản phẩm"), ("dich-vu", "Dịch vụ")]
 MENU_PHAI = [("video", "Video"), ("bang-gia", "Bảng giá"), ("anh-cuoi", "Ảnh cưới"), ("lien-he", "Liên hệ")]
@@ -54,7 +71,7 @@ Q_MAP = quote(DIA_CHI_MAP)
 # chưa hiện ngày đã đặt, khách gửi yêu cầu qua Zalo.
 FIREBASE = {}
 NGAY_THUONG = [1, 2, 3, 4]                 # thứ 2 – thứ 5 (0 = chủ nhật): ngày thường có ưu đãi giảm giá + quà tặng
-UU_DAI_MAC_DINH = {"giam": "", "qua": ""}
+UU_DAI_MAC_DINH = {"giam": "Giảm 10%", "qua": ""}   # khi chưa có Firebase/admin: ô lịch ngày thường ghi "-10%" + hộp quà
 # Lịch mẫu: tự đánh dấu một số ngày "đã kín lịch" (chủ yếu thứ 7, chủ nhật) để lịch trông như thật khi chưa có dữ liệu.
 # Ngày đã đặt thật (admin duyệt trong /admin/) luôn được cộng thêm. Có dữ liệu thật rồi thì đổi thành False.
 GIA_LAP_LICH = True  # chữ ưu đãi khi chưa có admin (admin sửa trong trang /admin/)
@@ -201,7 +218,8 @@ def doc_chu_de(co_anh):
     chon_sac(cac)
     ds = []
     if GIU_BO_MAU or not cac:
-        ds.append({"id": "mau", "ten": "Bộ ảnh mẫu", "goc": "/anh/", "o": {m: m for m in co_anh}})
+        ds.append({"id": "mau", "ten": "Bộ ảnh mẫu", "goc": "/anh/", "o": {m: m for m in co_anh},
+                   "tam": {m: TAM["anh/" + m][:2] for m in co_anh if "anh/" + m in TAM}})
     for cd in cac:
         ngang = [a[0] for a in cd["anh"] if a[1] >= a[2]] or [a[0] for a in cd["anh"]]
         doc_ = [a[0] for a in cd["anh"] if a[1] < a[2]] or ngang
@@ -213,7 +231,8 @@ def doc_chu_de(co_anh):
                 o[ma] = doc_[j % len(doc_)]; j += 1
         h, h2 = cd["_sac"]
         ds.append({"id": cd["id"], "ten": cd["ten"], "goc": "/anh/chu-de/%s/" % cd["id"], "o": o,
-                   "tat": cd["anh"], "alt": "Ảnh cưới phóng sự · %s – Loop Production" % cd["ten"], "mau": bang_mau(h, h2)})
+                   "tat": cd["anh"], "alt": "Ảnh cưới phóng sự · %s – Loop Production" % cd["ten"], "mau": bang_mau(h, h2),
+                   "tam": {t: TAM[k][:2] for t in sorted(set(o.values())) if (k := "anh/chu-de/%s/%s" % (cd["id"], t)) in TAM}})
         print("chủ đề %-22s %2d ảnh, màu chủ đạo %s (%d°), màu nhấn %s (%d°)" % (cd["id"], len(cd["anh"]), ds[-1]["mau"]["xanh"], h, ds[-1]["mau"]["la"], h2))
     if GIU_BO_MAU or not cac:
         print("chủ đề %-22s %2d ảnh, màu gốc của chung.css" % ("mau", len(co_anh)))
@@ -731,7 +750,7 @@ def trang_admin():
             <h3 id="adNgayChon">Chọn một ngày trên lịch</h3>
             <div id="adNgayForm" hidden>
               <label><input type="checkbox" id="adKin"> Đã kín lịch (khách không chọn được)</label>
-              <input id="adGiamR" maxlength="60" placeholder="Giảm giá riêng ngày này (VD: Giảm 3.000.000đ)">
+              <input id="adGiamR" maxlength="60" placeholder="Giảm giá riêng ngày này (VD: Giảm 15% hoặc Giảm 3.000.000đ)">
               <input id="adQuaR" maxlength="60" placeholder="Quà tặng riêng (VD: Tặng Flycam)">
               <button class="ad-nut" id="adLuuNgay" type="button">Lưu ngày này</button>
               <p class="ad-ghi" id="adNgayYc"></p>
@@ -740,10 +759,10 @@ def trang_admin():
           <div class="ad-khoi">
             <h3>Ưu đãi ngày thường</h3>
             <div id="adThu"></div>
-            <input id="adGiam" maxlength="60" placeholder="Giảm giá (VD: Giảm 2.000.000đ)">
+            <input id="adGiam" maxlength="60" placeholder="Giảm giá (VD: Giảm 10% hoặc Giảm 2.000.000đ)">
             <input id="adQua" maxlength="60" placeholder="Quà tặng (VD: Tặng album 30x30)">
             <button class="ad-nut" id="adLuuUu" type="button">Lưu ưu đãi</button>
-            <p class="ad-ghi">Chữ này hiện ngay trên ô ngày của lịch đặt lịch. Để trống: lịch ghi "Giảm giá · Quà tặng".</p>
+            <p class="ad-ghi">Chữ này hiện ngay trên ô ngày của lịch đặt lịch. Ô lịch chỉ hiện con số (VD "Giảm 10%" → -10%, "Giảm 2.000.000đ" → -2tr) và hình hộp quà; chữ đầy đủ hiện khi khách chọn ngày.</p>
           </div>
         </div>
       </div>
@@ -804,11 +823,15 @@ def the_seo(slug, tieu_de, mo_ta, anh=None, vet=None, them=()):
     return "\n".join(t)
 
 
+# các trang không có khối "bài viết" ở cuối
+KHONG_BAI = ("404", "bai-viet", "lien-he", "bang-gia", "dich-vu")
+
+
 def trang(slug, tieu_de, mo_ta, than, dang=None, cuoi="", **seo):
     """dang: mục menu được tô (mặc định = slug); cuoi: mã thêm trước </body>; seo: anh / vet / them cho the_seo.
     Mọi trang (trừ Đặt lịch, 404) kết thúc bằng dải "Đặt lịch ngày cưới" có nút Đặt lịch."""
-    if slug not in ("404", "bai-viet") and not slug.startswith("bai-viet/"):
-        than += khoi_bai(hat=slug or "trang-chu")          # bài viết cuối mọi trang
+    if slug not in KHONG_BAI and not slug.startswith("bai-viet/"):
+        than += khoi_bai(hat=slug or "trang-chu")          # bài viết cuối trang (trừ các trang trong KHONG_BAI)
     if slug not in ("dat-lich", "404") and 'class="dat"' not in than:
         than += DAT_KHOI[0]
     return f"""<!DOCTYPE html>
@@ -997,7 +1020,7 @@ def main():
         seo = dict(them[0]) if them else {}
         anh_sm[slug] = seo.pop("anh_sm", [])
         tep = os.path.join(slug, "index.html") if slug else "index.html"
-        moi = trang(slug, tieu, mo_ta, than, **seo)
+        moi = gan_tam(trang(slug, tieu, mo_ta, than, **seo))
         cu = None
         if os.path.exists(os.path.join(GOC, tep)):
             with open(os.path.join(GOC, tep), encoding="utf-8") as f:

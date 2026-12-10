@@ -111,7 +111,7 @@
   var hinh = document.querySelectorAll('#bia figure');
   if (hinh.length) {
     var cur = 0, hen, dot = $('dot');
-    if (innerHeight > innerWidth) Array.prototype.forEach.call(hinh, function (f) { var i = f.querySelector('img'); if (i.getAttribute('data-dt')) i.src = i.getAttribute('data-dt'); });
+    if (innerHeight > innerWidth) Array.prototype.forEach.call(hinh, function (f) { var i = f.querySelector('img'); if (i.getAttribute('data-dt')) { i.src = i.getAttribute('data-dt'); if (window.LOOP_TAM) LOOP_TAM(i, i.src); } });
     Array.prototype.forEach.call(hinh, function (f, i) {
       var b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', 'Ảnh ' + (i + 1));
       b.onclick = function () { den(i); }; dot.appendChild(b);
@@ -153,16 +153,13 @@
       });
   };
 
-  /* nút tròn nổi: bấm mở danh sách Đặt lịch / Zalo / Gọi / Facebook / TikTok; bấm ra ngoài hoặc Esc là đóng */
-  if ($('noiNut')) {
-    var noi = $('noi'), noiDs = $('noiDs'), noiNut = $('noiNut');
-    var datNoi = function (mo) {
-      noi.classList.toggle('mo', mo); noiDs.hidden = !mo; noiNut.setAttribute('aria-expanded', mo ? 'true' : 'false');
-      noiNut.setAttribute('aria-label', mo ? 'Đóng' : 'Mở nút đặt lịch và liên hệ');
-    };
-    noiNut.onclick = function () { datNoi(noiDs.hidden); };
-    document.addEventListener('click', function (e) { if (!noiDs.hidden && !noi.contains(e.target)) datNoi(false); });
-    addEventListener('keydown', function (e) { if (e.key === 'Escape' && !noiDs.hidden) { datNoi(false); noiNut.focus(); } });
+  /* 3 nút tròn nổi: nút Mạng xã hội mở / đóng hàng Zalo · TikTok · Facebook; bấm ra ngoài hoặc Esc là đóng */
+  if ($('noiMxhNut')) {
+    var noi = $('noi'), mxh = $('noiMxh'), mxhNut = $('noiMxhNut');
+    var datMxh = function (mo) { mxh.hidden = !mo; mxhNut.setAttribute('aria-expanded', mo ? 'true' : 'false'); };
+    mxhNut.onclick = function () { datMxh(mxh.hidden); };
+    document.addEventListener('click', function (e) { if (!mxh.hidden && !noi.contains(e.target)) datMxh(false); });
+    addEventListener('keydown', function (e) { if (e.key === 'Escape' && !mxh.hidden) { datMxh(false); mxhNut.focus(); } });
   }
 
   /* VIDEO (trang Sản phẩm): 3 tab YouTube / TikTok / Facebook, mỗi tab hiện dần (nút "Xem thêm").

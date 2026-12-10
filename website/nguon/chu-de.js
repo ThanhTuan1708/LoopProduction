@@ -39,6 +39,12 @@
     var nho = /-nho$/.test(o), ma = nho ? o.slice(0, -4) : o, t = cd.o[ma];
     return t ? cd.goc + t + (nho ? '-nho' : '') + '.jpg' : '/anh/' + o + '.jpg';
   };
+  /* tâm ảnh (vùng khuôn mặt, do tam_anh.py tìm): ảnh cắt kiểu cover vẫn giữ được mặt người */
+  var datTam = function (im, u) {
+    var t = cd.tam && cd.tam[String(u).split('/').pop().replace(/(-nho)?\.jpg$/, '')];
+    im.style.objectPosition = t ? t[0] + '% ' + t[1] + '%' : '';
+  };
+  window.LOOP_TAM = datTam;
   var anh = function (im) {
     if (im.getAttribute('data-o-xong')) return;
     im.setAttribute('data-o-xong', '1');
@@ -48,6 +54,7 @@
       if (innerHeight > innerWidth) u = duong(dt);
     }
     if (im.getAttribute('src') !== u) im.src = u;
+    datTam(im, u);
     if (cd.alt && im.alt) im.alt = cd.alt;      // chữ mô tả của ảnh mẫu không đúng với ảnh chủ đề khác
   };
   var thoat = function (s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'); };

@@ -21,6 +21,12 @@ Thường chạy cùng máy chủ trang khách (`TRANG/may_chu.py` phục vụ t
 - **`/san-pham/`** (trước là `/album/`, trang cũ tự chuyển hướng): bộ ảnh cưới (mỗi chủ đề một thẻ), mục **Video**, mục **Content**
   nhúng kênh TikTok @loopproduction.vn + trang Facebook (chỉ tải khi khách cuộn tới). Video: admin thêm trong `/admin/`,
   hoặc ghi cố định vào `VIDEO = [...]` trong `xay.py` (link TikTok / Facebook / YouTube).
+- **Ảnh không mất mặt người**: `python tam_anh.py` tìm vùng khuôn mặt của mọi ảnh trong `anh/` (bộ dò có sẵn của Windows,
+  `nguon/do-mat.ps1`) và ghi `nguon/tam-anh.json`; `xay.py` thêm `object-position` cho ảnh, `chu-de.js` làm việc đó cho ảnh đổi theo chủ đề.
+  Thêm bộ ảnh mới: chạy `python tam_anh.py` (chỉ tính ảnh mới) rồi `python xay.py`. Ảnh dò sai: sửa tay số `[x, y]` thành `[x, y, "tay"]`.
+- **Chữ chỉ đen (#0A0A0A) / trắng**: khối cuối `chung.css` đặt lại biến màu trên `body` (nền vẫn đổi theo chủ đề ảnh, chữ thì không).
+- **3 nút tròn nổi** (`nguon/noi.html`): Mạng xã hội (mở Zalo · TikTok · Facebook), Gọi điện, Đặt lịch.
+- Khối bài viết cuối trang: mọi trang trừ những trang trong `KHONG_BAI` (`xay.py`: Liên hệ, Bảng giá, Dịch vụ, 404, Bài viết).
 - **Video** (`VIDEO` trong `xay.py`): có ở menu (trang `/video/`), trang chủ (sau Sản phẩm nổi bật) và trang Sản phẩm. 3 tab YouTube (kênh @LoopProduction) / TikTok / Facebook, hiện dần bằng nút "Xem thêm".
   YouTube + TikTok hiện ảnh bìa, bấm mới tải trình phát (ảnh bìa TikTok lưu ở `anh/video/`). Video Facebook phải là video
   **cho phép nhúng** (video dùng nhạc có bản quyền sẽ báo "Unavailable" nên đã loại).

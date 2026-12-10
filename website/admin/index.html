@@ -7,7 +7,7 @@
 <title>Quản trị · Loop Production</title>
 <link rel="icon" href="/anh/logo-bieu-tuong.png" type="image/png">
 <link rel="stylesheet" href="/phong.css?v=9eab890edc">
-<link rel="stylesheet" href="/chung.css?v=826260cea1">
+<link rel="stylesheet" href="/chung.css?v=56d4dbf489">
 <link rel="stylesheet" href="/admin.css?v=a8d8f96bdb">
 </head>
 <body class="admin">
@@ -56,7 +56,7 @@
             <h3 id="adNgayChon">Chọn một ngày trên lịch</h3>
             <div id="adNgayForm" hidden>
               <label><input type="checkbox" id="adKin"> Đã kín lịch (khách không chọn được)</label>
-              <input id="adGiamR" maxlength="60" placeholder="Giảm giá riêng ngày này (VD: Giảm 3.000.000đ)">
+              <input id="adGiamR" maxlength="60" placeholder="Giảm giá riêng ngày này (VD: Giảm 15% hoặc Giảm 3.000.000đ)">
               <input id="adQuaR" maxlength="60" placeholder="Quà tặng riêng (VD: Tặng Flycam)">
               <button class="ad-nut" id="adLuuNgay" type="button">Lưu ngày này</button>
               <p class="ad-ghi" id="adNgayYc"></p>
@@ -65,10 +65,10 @@
           <div class="ad-khoi">
             <h3>Ưu đãi ngày thường</h3>
             <div id="adThu"></div>
-            <input id="adGiam" maxlength="60" placeholder="Giảm giá (VD: Giảm 2.000.000đ)">
+            <input id="adGiam" maxlength="60" placeholder="Giảm giá (VD: Giảm 10% hoặc Giảm 2.000.000đ)">
             <input id="adQua" maxlength="60" placeholder="Quà tặng (VD: Tặng album 30x30)">
             <button class="ad-nut" id="adLuuUu" type="button">Lưu ưu đãi</button>
-            <p class="ad-ghi">Chữ này hiện ngay trên ô ngày của lịch đặt lịch. Để trống: lịch ghi "Giảm giá · Quà tặng".</p>
+            <p class="ad-ghi">Chữ này hiện ngay trên ô ngày của lịch đặt lịch. Ô lịch chỉ hiện con số (VD "Giảm 10%" → -10%, "Giảm 2.000.000đ" → -2tr) và hình hộp quà; chữ đầy đủ hiện khi khách chọn ngày.</p>
           </div>
         </div>
       </div>
