@@ -4,10 +4,13 @@
   python xay.py        -> index.html + gioi-thieu/ album/ dich-vu/ bang-gia/ anh-cuoi/ lien-he/ (mỗi thư mục một index.html)
 Sửa nội dung: sửa tệp trong nguon/ (hoặc phần TRANG bên dưới) rồi chạy lại. CSS chung: chung.css, JS chung: chung.js.
 Mọi đường dẫn đều tuyệt đối (/anh/..., /chung.css) để trang con trong thư mục vẫn đúng."""
+import colorsys
+import glob
 import hashlib
 import json
 import os
 import re
+import sys
 from urllib.parse import quote
 
 GOC = os.path.dirname(os.path.abspath(__file__))
@@ -27,6 +30,13 @@ ANH_CHIA_SE = "/anh/bia-hon.jpg"          # ảnh hiện khi gửi link qua Zalo
 # viết đúng kiểu Google Maps ghi ("Đ." + "Việt Nam") thì bản đồ mới cắm ghim đỏ đúng số nhà; viết khác chỉ ra con đường
 DIA_CHI_MAP = "510 Đ. Kinh Dương Vương, An Lạc, Bình Tân, Thành phố Hồ Chí Minh, Việt Nam"
 Q_MAP = quote(DIA_CHI_MAP)
+
+# ---------- CHỦ ĐỀ ẢNH ----------
+# Mỗi bộ ảnh trong anh/chu-de/<mã>/ (tạo bằng lam_chu_de.py) là một chủ đề: ảnh toàn trang + màu lấy từ ảnh.
+# Mỗi lượt vào web chọn ngẫu nhiên một chủ đề, giữ nguyên khi chuyển trang; rời web quá số phút dưới đây thì lượt sau đổi chủ đề.
+DOI_CHU_DE_SAU_PHUT = 30
+GIU_BO_MAU = True          # True: bộ ảnh mẫu trong anh/ (màu xanh lá gốc) cũng là một chủ đề; False: chỉ dùng anh/chu-de/
+SAC_GOC = 141              # sắc của màu xanh lá gốc #295338 (độ): các chủ đề khác chọn màu tránh xa màu này
 
 
 def tuyet(duong):
@@ -73,6 +83,133 @@ def ban(tep):
 def doc(ten):
     with open(os.path.join(N, ten + ".html"), encoding="utf-8") as f:
         return f.read()
+
+
+# ---------- CHỦ ĐỀ ẢNH: màu ----------
+def tuong_phan(a, b):
+    """Tỉ lệ tương phản WCAG giữa hai màu #RRGGBB (chữ thường cần >= 4,5)."""
+    def L(c):
+        c = [int(c[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+        c = [x / 12.92 if x <= 0.03928 else ((x + 0.055) / 1.055) ** 2.4 for x in c]
+        return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+    x, y = sorted((L(a), L(b)), reverse=True)
+    return (x + 0.05) / (y + 0.05)
+
+
+def hsl(h, s, l):
+    r, g, b = colorsys.hls_to_rgb((h / 360) % 1, max(0, min(1, l)), max(0, min(1, s)))
+    return "#%02X%02X%02X" % (round(r * 255), round(g * 255), round(b * 255))
+
+
+def rgb(hex_):
+    return ",".join(str(int(hex_[i:i + 2], 16)) for i in (1, 3, 5))
+
+
+def toi_den(h, s, l, nen, muc):
+    """Giảm độ sáng tới khi màu này trên nền `nen` đạt tương phản `muc`."""
+    while l > 0.05 and tuong_phan(hsl(h, s, l), nen) < muc:
+        l -= 0.01
+    return hsl(h, s, l), l
+
+
+def bang_mau(h, h2):
+    """Bảng màu của một chủ đề từ sắc chủ đạo h (thay xanh lá #295338) và sắc nhấn h2 (thay cam #CE8F22).
+    Tên biến trùng với :root trong chung.css."""
+    xanh, l = toi_den(h, 0.36, 0.30, "#FFFFFF", 8)           # nút, menu, chữ nhấn trên nền trắng
+    mint = hsl(h, 0.38, 0.96)
+    la, _ = toi_den(h2, 0.62, 0.50, "#FFFFFF", 3)             # nút Zalo nổi (biểu tượng trắng), số thứ tự
+    cam_chu, _ = toi_den(h2, 0.62, 0.42, mint, 4.5)           # chữ nhỏ màu nhấn trên nền sáng
+    return {
+        "xanh": xanh, "xanh-rgb": rgb(xanh), "xanh-dam": hsl(h, 0.36, l - 0.06), "toi-rgb": rgb(hsl(h, 0.35, l - 0.05)),
+        "phu-rgb": rgb(hsl(h, 0.45, 0.06)), "banner-nen": hsl(h, 0.15, 0.14), "xem-nen": hsl(h, 0.15, 0.05),
+        "mint": mint, "mint-vien": hsl(h, 0.20, 0.89), "o-anh": hsl(h, 0.20, 0.92), "chu-mo": hsl(h, 0.08, 0.46),
+        "nhat": hsl(h, 0.30, 0.92), "nhat-2": hsl(h, 0.30, 0.85), "nhat-3": hsl(h, 0.25, 0.77),
+        "la": la, "la-rgb": rgb(la), "cam-chu": cam_chu,
+    }
+
+
+def kc_sac(a, b):
+    d = abs(a - b) % 360
+    return min(d, 360 - d)
+
+
+def chon_sac(cac):
+    """Chọn sắc chủ đạo + sắc nhấn cho từng chủ đề, lấy trong những màu thật sự có nhiều trong bộ ảnh (>= 4%),
+    ưu tiên màu khác xa các chủ đề đã có để mỗi chủ đề một màu. Đi theo ngày đăng: thêm chủ đề mới
+    không làm đổi màu chủ đề cũ. Ép màu bằng tay: "chinh" / "nhan" (độ) trong chu-de.json."""
+    da = [SAC_GOC]
+    for cd in cac:
+        sac = cd.get("sac") or [1] * 24
+        tam = lambda i: i * 15 + 7.5                       # giữa ô màu i
+        ung = [i for i in range(24) if sac[i] >= 4] or [max(range(24), key=lambda i: sac[i])]
+        h = cd["chinh"] if "chinh" in cd else tam(max(ung, key=lambda i: (min(min(kc_sac(tam(i), d) for d in da), 90), sac[i])))
+        xa = [i for i in range(24) if kc_sac(tam(i), h) >= 60]
+        h2 = cd["nhan"] if "nhan" in cd else tam(max(xa, key=lambda i: sac[i]))
+        da.append(h)
+        cd["_sac"] = (round(h), round(h2))
+
+
+def ngay_dang(cd):
+    m = re.match(r"(\d+)/(\d+)/(\d+)", cd.get("ngay", ""))
+    return (int(m.group(3)), int(m.group(2)), int(m.group(1)), cd["id"]) if m else (9999, 0, 0, cd["id"])
+
+
+def doc_chu_de(co_anh):
+    """Đọc anh/chu-de/*/chu-de.json -> danh sách chủ đề cho chu-de.js. Mỗi vị trí ảnh trên web (mã ảnh mẫu trong
+    co_anh.json) được gán một ảnh CÙNG HƯỚNG (ngang / dọc) của chủ đề, ảnh điểm cao nhất vào vị trí quan trọng nhất (bìa)."""
+    cac = []
+    for tep in sorted(glob.glob(os.path.join(GOC, "anh", "chu-de", "*", "chu-de.json"))):
+        with open(tep, encoding="utf-8") as f:
+            cac.append(json.load(f))
+    cac.sort(key=ngay_dang)
+    chon_sac(cac)
+    ds = []
+    if GIU_BO_MAU or not cac:
+        ds.append({"id": "mau", "ten": "Bộ ảnh mẫu", "goc": "/anh/", "o": {m: m for m in co_anh}})
+    for cd in cac:
+        ngang = [a[0] for a in cd["anh"] if a[1] >= a[2]] or [a[0] for a in cd["anh"]]
+        doc_ = [a[0] for a in cd["anh"] if a[1] < a[2]] or ngang
+        o, i, j = {}, 0, 0
+        for ma, (w, h) in co_anh.items():
+            if w >= h:
+                o[ma] = ngang[i % len(ngang)]; i += 1
+            else:
+                o[ma] = doc_[j % len(doc_)]; j += 1
+        h, h2 = cd["_sac"]
+        ds.append({"id": cd["id"], "ten": cd["ten"], "goc": "/anh/chu-de/%s/" % cd["id"], "o": o,
+                   "tat": cd["anh"], "alt": "Ảnh cưới phóng sự · %s – Loop Production" % cd["ten"], "mau": bang_mau(h, h2)})
+        print("chủ đề %-22s %2d ảnh, màu chủ đạo %s (%d°), màu nhấn %s (%d°)" % (cd["id"], len(cd["anh"]), ds[-1]["mau"]["xanh"], h, ds[-1]["mau"]["la"], h2))
+    if GIU_BO_MAU or not cac:
+        print("chủ đề %-22s %2d ảnh, màu gốc của chung.css" % ("mau", len(co_anh)))
+    return ds
+
+
+def ghi_chu_de_js(ds):
+    """chu-de.js = dữ liệu chủ đề + mã chạy trong nguon/chu-de.js."""
+    with open(os.path.join(N, "chu-de.js"), encoding="utf-8") as f:
+        ma = f.read()
+    du_lieu = json.dumps({"phut": DOI_CHU_DE_SAU_PHUT, "ds": ds}, ensure_ascii=False, separators=(",", ":"))
+    with open(os.path.join(GOC, "chu-de.js"), "w", encoding="utf-8", newline="\n") as f:
+        f.write("/* Tệp do xay.py dựng: KHÔNG sửa tay (sửa nguon/chu-de.js, anh/chu-de/). */\nwindow.LOOP_CHU_DE=" + du_lieu.replace("</", "<\\/") + ";\n" + ma)
+
+
+VI_TRI = set()             # mã ảnh mẫu = các vị trí ảnh đổi theo chủ đề (điền trong main từ co_anh.json)
+
+
+def gan_vi_tri(h):
+    """Đánh dấu ảnh đổi theo chủ đề: <img src="/anh/377A0805-nho.jpg"> -> data-o="377A0805-nho" (chu-de.js gắn ảnh).
+    Bỏ src trong HTML để trình duyệt không tải ảnh mẫu rồi mới thay (chữ mô tả alt vẫn nằm trong HTML cho Google;
+    Google chạy JS nên vẫn thấy ảnh). chu-de.js không tải được thì chung.js gắn ảnh mẫu."""
+    def img(m):
+        the = m.group(0)
+        s = re.search(r' src="/anh/([\w-]+?)(-nho)?\.jpg"', the)
+        if not s or s.group(1) not in VI_TRI:
+            return the
+        the = the.replace("<img", '<img data-o="%s%s"' % (s.group(1), s.group(2) or ""), 1)
+        the = re.sub(r' data-dt="/anh/([\w-]+)\.jpg"', r' data-dt-o="\1"', the)
+        return the.replace(s.group(0), "", 1)   # bỏ src mẫu: chu-de.js gắn ảnh của chủ đề (thử thật: Edge vẫn tải trước cả ảnh lazy)
+    h = re.sub(r"<img\b[^>]*>", img, h)
+    return re.sub(r'<a href="/anh/([\w-]+)\.jpg"', lambda m: m.group(0) + (' data-o="%s"' % m.group(1) if m.group(1) in VI_TRI else ""), h)
 
 
 def sua_duong(h):
@@ -188,6 +325,7 @@ def trang(slug, tieu_de, mo_ta, than):
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script src="/chu-de.js?v={ban("chu-de.js")}"></script>
 <title>{tieu_de}</title>
 <meta name="description" content="{mo_ta}">
 {the_seo(slug, tieu_de, mo_ta)}
@@ -203,7 +341,7 @@ def trang(slug, tieu_de, mo_ta, than):
 
 {dau_trang(slug)}
 <main id="noi-dung">
-{h1_an}{than}</main>
+{gan_vi_tri(h1_an + than)}</main>
 {CHAN}
 {doc("noi")}
 <script src="/chung.js?v={ban("chung.js")}"></script>
@@ -213,9 +351,15 @@ def trang(slug, tieu_de, mo_ta, than):
 
 
 def main():
-    k = {t: sua_duong(doc(t)) for t in ("bia", "gioi-thieu", "chuyen", "noi-bat", "gallery", "dich-vu", "bang-gia",
+    try:
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")   # cửa sổ lệnh Windows: in được tiếng Việt
+    except AttributeError:
+        pass
+    k ={t: sua_duong(doc(t)) for t in ("bia", "gioi-thieu", "chuyen", "noi-bat", "gallery", "dich-vu", "bang-gia",
                                          "anh-cuoi", "dat", "lien-he")}
     co_anh = json.load(open(os.path.join(GOC, "anh", "co_anh.json")))
+    VI_TRI.update(co_anh)
+    ghi_chu_de_js(doc_chu_de(co_anh))
     # chữ mô tả ảnh (alt) lấy từ các khối nguon/: Google Hình ảnh đọc chữ này, ảnh nào chưa có thì dùng câu chung
     mo_ta_anh = {}
     for khoi in k.values():
@@ -329,7 +473,7 @@ def main():
         + nut("Về trang chủ", "/").replace('<div class="giua hien-dan">', '<div class="giua hien-dan" style="margin:60px 0">')))
 
     # robots.txt + sitemap.xml (sitemap cần tên miền đầy đủ)
-    robots = "User-agent: *\nAllow: /\nDisallow: /nguon/\nDisallow: /xay.py\n"
+    robots = "User-agent: *\nAllow: /\nDisallow: /nguon/\nDisallow: /xay.py\nDisallow: /lam_chu_de.py\n"
     if TEN_MIEN:
         robots += "\nSitemap: " + tuyet("/sitemap.xml") + "\n"
         ghi("sitemap.xml", '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'

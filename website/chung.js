@@ -3,6 +3,14 @@
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
 
+  /* chủ đề ảnh (chu-de.js): gắn nốt ảnh của chủ đề, dựng lại album trước khi gắn khung xem ảnh bên dưới.
+     chu-de.js không tải được -> dùng ảnh mẫu, để bìa / banner (không có src trong HTML) không bị trống */
+  if (window.CHU_DE) window.CHU_DE.quet();
+  else Array.prototype.forEach.call(document.querySelectorAll('img[data-o]'), function (im) {
+    if (im.getAttribute('data-dt-o')) im.setAttribute('data-dt', '/anh/' + im.getAttribute('data-dt-o') + '.jpg');
+    if (!im.getAttribute('src')) im.src = '/anh/' + im.getAttribute('data-o') + '.jpg';
+  });
+
   /* thanh trên thu nhỏ khi cuộn */
   var top = $('top');
   if (top) addEventListener('scroll', function () { top.classList.toggle('cuon', scrollY > 60); }, { passive: true });

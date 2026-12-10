@@ -25,10 +25,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Chuan bi tep (bo nguon/ va xay.py)
+      - name: Chuan bi tep (bo nguon/, xay.py, lam_chu_de.py)
         run: |
           mkdir -p _site
-          rsync -a --exclude 'nguon/' --exclude 'xay.py' --exclude 'README.md' --exclude '__pycache__/' website/ _site/
+          rsync -a --exclude 'nguon/' --exclude 'xay.py' --exclude 'lam_chu_de.py' --exclude 'chu-de.json' --exclude 'README.md' --exclude '__pycache__/' website/ _site/
 
       - uses: actions/configure-pages@v6
 

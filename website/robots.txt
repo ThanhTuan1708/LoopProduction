@@ -2,5 +2,6 @@ User-agent: *
 Allow: /
 Disallow: /nguon/
 Disallow: /xay.py
+Disallow: /lam_chu_de.py
 
 Sitemap: https://loopproduction.vn/sitemap.xml

@@ -31,6 +31,20 @@ Thường chạy cùng máy chủ trang khách (`TRANG/may_chu.py` phục vụ t
 - Album / Gallery: chạm ảnh mở khung xem lớn ngay trên trang (vuốt trái phải chuyển ảnh, vuốt xuống / nút Back để đóng) - `chung.js`.
 - Điện thoại: Gallery thành hàng ảnh vuốt ngang, thêm nút gọi điện nổi cạnh nút Zalo, menu khoá cuộn và tự đóng khi chọn mục.
 
+## Chủ đề ảnh (mỗi bộ ảnh cưới = một chủ đề web)
+- Mỗi lượt khách vào web, trang chọn NGẪU NHIÊN một chủ đề (khác lượt trước): toàn bộ ảnh (bìa, banner, giới thiệu,
+  Feature Wedding, Gallery, dịch vụ, album "Tất cả khoảnh khắc") và màu nhấn (nút, menu, nền nhạt, dải màu) đổi theo bộ ảnh.
+  Chuyển trang vẫn giữ chủ đề; rời web quá `DOI_CHU_DE_SAU_PHUT` (30 phút, đầu `xay.py`) thì lượt sau đổi chủ đề.
+- Thêm chủ đề từ một bài Facebook đã tải (tool `D:\downloadfber`), rồi dựng lại:
+  `python lam_chu_de.py <thư mục bài> <mã-khong-dau> "<Tên hiển thị>"` rồi `python xay.py`.
+  Ảnh vào `anh/chu-de/<mã>/` (30 ảnh đẹp nhất, đủ ảnh ngang + dọc). Màu do `xay.py` chọn từ màu có thật trong ảnh, khác màu các chủ đề khác;
+  ép màu: thêm `"chinh": 200, "nhan": 30` (độ) vào `anh/chu-de/<mã>/chu-de.json`. Bỏ chủ đề: xoá thư mục đó rồi chạy `xay.py`.
+- Bộ ảnh mẫu trong `anh/` cũng là một chủ đề (màu xanh lá gốc): tắt bằng `GIU_BO_MAU = False` trong `xay.py`.
+- Xem thử một chủ đề: `/?chu-de=<mã>` (vd. `/?chu-de=mau`).
+- Cách chạy: `nguon/chu-de.js` (xay.py ghép dữ liệu thành `chu-de.js`, nạp trong `<head>` trước CSS nên không nháy màu).
+  Ảnh đổi theo chủ đề có `data-o="<mã ảnh mẫu>"` và KHÔNG có `src` trong HTML (để không tải thừa ảnh mẫu); mỗi vị trí nhận
+  một ảnh cùng hướng ngang / dọc của chủ đề. Màu: biến CSS trong `:root` của `chung.css`.
+
 ## PHẢI làm trước khi đưa lên mạng
 - Ảnh hiện là ẢNH MẪU (`E:\2 CONG CU SU KIEN\mau hinh`, đám cưới khách thật): thay bằng ảnh đã được cô dâu chú rể ĐỒNG Ý
   (thay tệp trong `anh/` cùng tên, hoặc sửa đường dẫn trong index.html).
