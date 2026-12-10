@@ -19,7 +19,7 @@ GOC = os.path.dirname(os.path.abspath(__file__))
 N = os.path.join(GOC, "nguon")
 
 MENU_TRAI = [("gioi-thieu", "Giới thiệu"), ("san-pham", "Sản phẩm"), ("dich-vu", "Dịch vụ")]
-MENU_PHAI = [("bang-gia", "Bảng giá"), ("anh-cuoi", "Ảnh cưới"), ("lien-he", "Liên hệ")]
+MENU_PHAI = [("video", "Video"), ("bang-gia", "Bảng giá"), ("anh-cuoi", "Ảnh cưới"), ("lien-he", "Liên hệ")]
 SP = "san-pham"            # trang Sản phẩm (bộ ảnh + video), trước đây là /album/
 
 # ---------- SEO ----------
@@ -288,7 +288,7 @@ def chan_trang():
     <b>Facebook</b>: <a href="{FACEBOOK}" target="_blank" rel="noopener">fb.com/loopproduction.vn</a><br>
     <b>TikTok</b>: <a href="{TIKTOK}" target="_blank" rel="noopener">@loopproduction.vn</a></div>
   <div class="cot"><a href="/gioi-thieu/">Giới thiệu</a><a href="/san-pham/">Sản phẩm</a><a href="/dich-vu/">Dịch vụ</a><a href="/dat-lich/">Đặt lịch</a></div>
-  <div class="cot"><a href="/bang-gia/">Bảng giá</a><a href="/anh-cuoi/">Ảnh cưới</a><a href="/lien-he/">Liên hệ</a><a href="/san-pham/#video">Video</a><a href="/bai-viet/">Bài viết</a></div>
+  <div class="cot"><a href="/bang-gia/">Bảng giá</a><a href="/anh-cuoi/">Ảnh cưới</a><a href="/lien-he/">Liên hệ</a><a href="/video/">Video</a><a href="/bai-viet/">Bài viết</a></div>
   <div class="ban-quyen">© Loop Production · Chuyên phóng sự cưới</div>
 </footer>
 """
@@ -556,10 +556,11 @@ VIDEO = [
 ]
 
 
-def video_content():
+def video_content(chi_video=False, h1=False):
     du = json.dumps(VIDEO, ensure_ascii=False).replace("</", "<\\/")
-    return f"""<section class="video" id="video">
-  <h2 class="tieu hien-dan">Video</h2>
+    the = "h1" if h1 else "h2"
+    vd = f"""<section class="video" id="video">
+  <{the} class="tieu hien-dan">Video</{the}>
   <p class="phu-de hien-dan">Phim cưới, Same Day Edit, pre-wedding và những thước phim ngắn Loop ghi lại trong ngày vui của các cặp đôi.</p>
   <div class="vd-tab" role="tablist" aria-label="Nguồn video">
     <button type="button" role="tab" data-nhom="youtube" aria-selected="true">Phim cưới · YouTube</button><button type="button" role="tab" data-nhom="tiktok" aria-selected="false">TikTok</button><button type="button" role="tab" data-nhom="facebook" aria-selected="false">Facebook</button>
@@ -568,7 +569,10 @@ def video_content():
   <div class="giua"><button class="nut" type="button" id="themVideo">Xem thêm video</button></div>
   <p class="vd-kenh">Xem toàn bộ trên <a href="{YOUTUBE}" target="_blank" rel="noopener">YouTube</a> · <a href="{TIKTOK}" target="_blank" rel="noopener">TikTok</a> · <a href="{FACEBOOK}" target="_blank" rel="noopener">Facebook</a></p>
 </section>
-<section class="content" id="content">
+"""
+    if chi_video:
+        return vd
+    return vd + f"""<section class="content" id="content">
   <h2 class="tieu hien-dan">Content đám cưới</h2>
   <p class="phu-de hien-dan">Hậu trường, khoảnh khắc và câu chuyện ngày cưới Loop chia sẻ mỗi tuần trên TikTok và Facebook.</p>
   <div class="hai-kenh">
@@ -872,6 +876,7 @@ def main():
                  .replace("</p>\n  </div>", "</p>\n    " + nut("Về Loop Production", "/gioi-thieu/").replace('class="giua hien-dan"', 'class="giua"') + "\n  </div>", 1)
                  + k["chuyen"]
                  + them_truoc_dong(k["noi-bat"], nut("Xem tất cả sản phẩm", "/san-pham/"))
+                 + video_content(chi_video=True).replace('<p class="vd-kenh">', '<div class="giua"><a class="nut" href="/video/">Trang video của Loop</a></div>\n  <p class="vd-kenh">', 1)
                  + k["dich-vu"].replace('href="/bang-gia/">Xem bảng giá', 'href="/dich-vu/">Xem chi tiết dịch vụ')
                  + dai_cta("Bảng giá phóng sự cưới", "Bốn gói từ 8.000.000đ, giá trọn gói cho Lễ &amp; Tiệc. Xem chi tiết từng gói và các dịch vụ thêm.", "Xem bảng giá", "/bang-gia/")
                  + them_truoc_dong(k["anh-cuoi"].split('<form class="mo-album')[0] + "</section>\n", nut("Mở album ảnh cưới", "/anh-cuoi/"))
@@ -900,6 +905,12 @@ def main():
 """ + the_dam_cuoi(dam_cuoi, "Bộ ảnh cưới", "%d đám cưới Loop đã chụp: chọn một bộ để xem câu chuyện và trọn bộ ảnh phóng sự." % len(dam_cuoi), id_="bo-anh")
         + video_content(),
         {"anh_sm": list(ANH_DN), "cuoi": video_fb_js()})
+
+    # ---------- Video: YouTube / TikTok / Facebook + content ----------
+    TRANG["video"] = ("Video phóng sự cưới, phim cưới, Same Day Edit" + ten,
+        "Video của Loop Production: phim phóng sự cưới, Same Day Edit, video TikTok và Facebook từ những đám cưới Loop đã quay tại TP.HCM và Long An.",
+        banner("Video", "Phim cưới, Same Day Edit và content từ những đám cưới Loop đã quay", "377A0086", "video")
+        + video_content().replace('<h2 class="tieu hien-dan">Video</h2>', '<h2 class="tieu hien-dan">Phim cưới &amp; video ngắn</h2>', 1), {"cuoi": video_fb_js()})
 
     # ---------- Mỗi đám cưới một trang: /san-pham/<mã>/ ----------
     for cd in dam_cuoi:

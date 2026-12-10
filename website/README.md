@@ -21,7 +21,7 @@ Thường chạy cùng máy chủ trang khách (`TRANG/may_chu.py` phục vụ t
 - **`/san-pham/`** (trước là `/album/`, trang cũ tự chuyển hướng): bộ ảnh cưới (mỗi chủ đề một thẻ), mục **Video**, mục **Content**
   nhúng kênh TikTok @loopproduction.vn + trang Facebook (chỉ tải khi khách cuộn tới). Video: admin thêm trong `/admin/`,
   hoặc ghi cố định vào `VIDEO = [...]` trong `xay.py` (link TikTok / Facebook / YouTube).
-- **Video** (`VIDEO` trong `xay.py`): 3 tab YouTube (kênh @LoopProduction) / TikTok / Facebook, hiện dần bằng nút "Xem thêm".
+- **Video** (`VIDEO` trong `xay.py`): có ở menu (trang `/video/`), trang chủ (sau Sản phẩm nổi bật) và trang Sản phẩm. 3 tab YouTube (kênh @LoopProduction) / TikTok / Facebook, hiện dần bằng nút "Xem thêm".
   YouTube + TikTok hiện ảnh bìa, bấm mới tải trình phát (ảnh bìa TikTok lưu ở `anh/video/`). Video Facebook phải là video
   **cho phép nhúng** (video dùng nhạc có bản quyền sẽ báo "Unavailable" nên đã loại).
 - **`/bai-viet/`**: mỗi bộ ảnh một bài "kịch bản ngày cưới" (chữ trong `nguon/bai-viet.json`: tieu, mo, muc [[tiêu đề, đoạn]], youtube).
