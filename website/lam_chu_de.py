@@ -85,6 +85,25 @@ def sac_mau(anh):
     return [round(x / t * 100, 1) for x in o]
 
 
+# ---------- chữ của bài ----------
+GIU_LAI = ("bai", "dia_diem", "chinh", "nhan")   # khoá studio tự thêm vào chu-de.json
+
+
+def doc_noi_dung(thu_muc):
+    """noi-dung.txt của tool tải ảnh: vài dòng đầu "Link: …", "Ngày đăng: …", rồi một dòng trống, rồi chữ của bài.
+    -> (link bài, ngày đăng d/m/yyyy, câu chuyện)."""
+    nguon, ngay, loi = "", "", ""
+    nd = os.path.join(thu_muc, "noi-dung.txt")
+    if os.path.exists(nd):
+        with open(nd, encoding="utf-8") as f:
+            dau, _, than = f.read().partition("\n\n")
+        for dong in dau.splitlines():
+            if dong.startswith("Link:"): nguon = dong[5:].strip()
+            if dong.startswith("Ngày đăng:"): ngay = dong.split()[-1]
+        loi = "\n".join(d.strip() for d in than.strip().splitlines() if not re.fullmatch(r"(#\S+\s*)+", d.strip()))   # bỏ dòng toàn hashtag
+    return nguon, ngay, loi
+
+
 # ---------- chạy ----------
 def main():
     try:
@@ -106,6 +125,11 @@ def main():
     if len(tep) < 4:
         sys.exit("Thư mục có quá ít ảnh (%d) để làm chủ đề." % len(tep))
     ra = os.path.join(GOC, "anh", "chu-de", a.ma)
+    giu = {}                                   # chạy lại: giữ phần studio tự viết / ép màu trong chu-de.json cũ
+    if os.path.exists(os.path.join(ra, "chu-de.json")):
+        with open(os.path.join(ra, "chu-de.json"), encoding="utf-8") as f:
+            cu = json.load(f)
+        giu = {k: cu[k] for k in GIU_LAI if k in cu}
     if os.path.isdir(ra):
         shutil.rmtree(ra)
     os.makedirs(ra)
@@ -122,15 +146,12 @@ def main():
         nho_ds.append(nho)
 
     sac = sac_mau(nho_ds)
-    nguon, ngay = "", ""
-    nd = os.path.join(a.thu_muc, "noi-dung.txt")
-    if os.path.exists(nd):
-        with open(nd, encoding="utf-8") as f:
-            for dong in f:
-                if dong.startswith("Link:"): nguon = dong[5:].strip()
-                if dong.startswith("Ngày đăng:"): ngay = dong.split()[-1]
+    nguon, ngay, loi = doc_noi_dung(a.thu_muc)
+    du_lieu = {"id": a.ma, "ten": a.ten, "nguon": nguon, "ngay": ngay, "loi": loi}
+    du_lieu.update(giu)
+    du_lieu.update({"anh": ds, "sac": sac})
     with open(os.path.join(ra, "chu-de.json"), "w", encoding="utf-8", newline="\n") as f:
-        json.dump({"id": a.ma, "ten": a.ten, "nguon": nguon, "ngay": ngay, "anh": ds, "sac": sac}, f, ensure_ascii=False, indent=1)
+        json.dump(du_lieu, f, ensure_ascii=False, indent=1)
     doc = sum(1 for _, w, hh in ds if hh > w)
     print("Chủ đề %s: %d ảnh (%d ngang, %d dọc)" % (a.ma, len(ds), len(ds) - doc, doc))
     print("-> chạy python xay.py để đưa chủ đề vào trang")

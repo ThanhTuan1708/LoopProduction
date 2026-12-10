@@ -18,8 +18,15 @@ Thường chạy cùng máy chủ trang khách (`TRANG/may_chu.py` phục vụ t
 - Form liên hệ: trang tĩnh nên KHÔNG lưu dữ liệu khách; bấm gửi = chép sẵn tin nhắn rồi mở Zalo 0989022432.
 
 ## SEO Google (do `xay.py` tự dựng)
-- Mỗi trang: tiêu đề + mô tả riêng có từ khoá, thẻ Open Graph (ảnh xem trước khi gửi link Zalo / Facebook), trang chủ có thẻ H1.
-- Trang chủ + Liên hệ: dữ liệu doanh nghiệp (schema.org LocalBusiness: tên, địa chỉ, điện thoại, giá các gói).
+- Mỗi trang: tiêu đề + mô tả riêng có từ khoá, thẻ Open Graph (ảnh xem trước khi gửi link Zalo / Facebook), mỗi trang một thẻ H1
+  hiện ra (trang chủ: "Loop Production" + dòng "Phóng sự cưới · Chụp ảnh & quay phim cưới TP.HCM").
+- Ảnh khi chia sẻ link: `anh/chia-se.jpg` (1200x630, ảnh thật của Loop, bộ Tứ Thời & Hồng Phúc); trang đám cưới dùng ảnh bìa của đám cưới đó.
+- Trang chủ + Liên hệ: dữ liệu doanh nghiệp (schema.org LocalBusiness: tên, địa chỉ, điện thoại, giá các gói, Facebook + Zalo trong sameAs).
+- **Mỗi đám cưới một trang** `/album/<mã>/` (tự dựng từ `anh/chu-de/<mã>/chu-de.json`): câu chuyện (bài Facebook), trọn bộ ảnh có
+  chữ mô tả, breadcrumb Trang chủ › Album › tên, dữ liệu ImageGallery (ảnh ghi tác giả / bản quyền Loop Production).
+  Trang Album có thẻ dẫn sang từng đám cưới. **Viết thêm cho Google** (càng thật càng tốt) trong chu-de.json rồi chạy `xay.py`:
+  `"bai": "đoạn 1\n\nđoạn 2"` (kể về ngày cưới, lễ gia tiên, tiệc…), `"dia_diem": "Nhà hàng …, Tiền Giang"`, đổi `"ten"` nếu muốn.
+- `sitemap.xml` có ngày sửa (`lastmod`, trang không đổi giữ ngày cũ) và **sitemap ảnh** (ảnh từng trang, để Google Hình ảnh thấy cả ảnh do JS gắn).
 - `robots.txt`, `404.html` (Google không đưa vào kết quả). Ảnh album có chữ mô tả (alt) lấy từ các khối `nguon/`.
 - **Khi có tên miền**: điền `TEN_MIEN = "https://..."` ở đầu `xay.py`, chạy `python xay.py` -> có thêm canonical, og:url,
   breadcrumb, `sitemap.xml`. Sau đó vào Google Search Console thêm tên miền và gửi `sitemap.xml`.

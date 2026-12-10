@@ -61,7 +61,7 @@ window.LOOP_CHU_DE={"phut":30,"ds":[{"id":"mau","ten":"Bộ ảnh mẫu","goc":"
   };
   /* album "Tất cả khoảnh khắc": dựng lại bằng toàn bộ ảnh của chủ đề */
   var tat_ca = function () {
-    var l = document.querySelector('.luoi-tat');
+    var l = document.querySelector('.luoi-tat:not([data-co-dinh])');   // trang riêng của một đám cưới: giữ nguyên ảnh
     if (!l || l.getAttribute('data-o-xong') || !cd.tat) return;
     l.setAttribute('data-o-xong', '1');
     l.innerHTML = cd.tat.map(function (a) {
