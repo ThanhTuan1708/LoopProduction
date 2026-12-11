@@ -1,0 +1,100 @@
+{
+ "trang": {
+  "": {
+   "tieu_de": "Loop Production · Phóng sự cưới TP.HCM – Chụp ảnh & quay phim cưới",
+   "mo_ta": "Loop Production – phóng sự cưới: chụp ảnh và quay phim ngày cưới, Same Day Edit, Photobooth. 510 Kinh Dương Vương, Bình Tân. Zalo 0989 022 432."
+  },
+  "gioi-thieu": {
+   "tieu_de": "Giới thiệu – Ekip phóng sự cưới TP.HCM · Loop Production",
+   "mo_ta": "Câu chuyện và cách làm việc của Loop Production – chuyên phóng sự cưới.",
+   "banner": "Giới thiệu",
+   "phu": "Loop Production – chuyên phóng sự cưới",
+   "anh": "377A0785"
+  },
+  "san-pham": {
+   "tieu_de": "Sản phẩm: album ảnh cưới & video phóng sự · Loop Production",
+   "mo_ta": "Sản phẩm của Loop Production: {so_bo} bộ ảnh phóng sự cưới, video và content đám cưới trên TikTok, Facebook. Lễ gia tiên, rước dâu, tiệc cưới tại TP.HCM và Long An.",
+   "banner": "Sản phẩm",
+   "phu": "Bộ ảnh, video và content từ những đám cưới Loop đã đồng hành",
+   "anh": "377A0805"
+  },
+  "video": {
+   "tieu_de": "Video phóng sự cưới, phim cưới, Same Day Edit · Loop Production",
+   "mo_ta": "Video của Loop Production: phim phóng sự cưới, Same Day Edit, video TikTok và Facebook từ những đám cưới Loop đã quay tại TP.HCM và Long An.",
+   "banner": "Video",
+   "phu": "Phim cưới, Same Day Edit và content từ những đám cưới Loop đã quay",
+   "anh": "377A0086"
+  },
+  "bai-viet": {
+   "tieu_de": "Bài viết: kịch bản ngày cưới, kinh nghiệm phóng sự cưới · Loop Production",
+   "mo_ta": "Bài viết của Loop Production: kịch bản từng ngày cưới Loop đã chụp, từ lễ gia tiên, rước dâu đến tiệc cưới, kèm ảnh phóng sự thật.",
+   "banner": "Bài viết",
+   "phu": "Kịch bản những ngày cưới Loop đã đồng hành",
+   "anh": "377A0751"
+  },
+  "dat-lich": {
+   "tieu_de": "Đặt lịch chụp ảnh, quay phim cưới – xem lịch trống & ưu đãi · Loop Production",
+   "mo_ta": "Đặt lịch phóng sự cưới Loop Production: xem ngày còn trống, ngày đã kín lịch và ưu đãi ngày thường (thứ 2 – thứ 5) giảm giá, tặng quà. TP.HCM và Long An.",
+   "banner": "Đặt lịch",
+   "phu": "Chọn ngày cưới để xem lịch trống và ưu đãi của Loop",
+   "anh": "bia-hon"
+  },
+  "dich-vu": {
+   "tieu_de": "Dịch vụ quay chụp cưới: phóng sự, Same Day Edit, Photobooth · Loop Production",
+   "mo_ta": "Dịch vụ cưới của Loop Production: chụp ảnh và quay phim phóng sự cưới, Same Day Edit, Photobooth in ảnh lấy liền, Flycam, album photobook tại TP.HCM.",
+   "banner": "Dịch vụ",
+   "phu": "Kể câu chuyện tình yêu bằng những thước phim và bức ảnh chân thật",
+   "anh": "377A0086"
+  },
+  "bang-gia": {
+   "tieu_de": "Bảng giá chụp ảnh, quay phim cưới · Loop Production",
+   "mo_ta": "Bảng giá phóng sự cưới Loop Production từ 8.000.000đ: gói Basic, Standard, Premium, Signature cho Lễ & Tiệc, kèm Same Day Edit, Photobooth, Flycam, album.",
+   "banner": "Bảng giá",
+   "phu": "Giá trọn gói cho Lễ &amp; Tiệc cùng ngày hoặc chỉ Lễ / chỉ Tiệc",
+   "anh": "bia-hon"
+  },
+  "anh-cuoi": {
+   "tieu_de": "Ảnh cưới của bạn · Loop Production",
+   "mo_ta": "Xem, tìm bằng khuôn mặt, tải và chọn album ảnh cưới trên trang riêng của Loop Production.",
+   "banner": "Ảnh cưới của bạn",
+   "phu": "Mở album ảnh cưới Loop đã gửi cho bạn",
+   "anh": "377A1324"
+  },
+  "lien-he": {
+   "tieu_de": "Liên hệ đặt lịch chụp cưới – TP.HCM & Long An · Loop Production",
+   "mo_ta": "Liên hệ Loop Production: Zalo 0989 022 432. Studio 510 Kinh Dương Vương, Bình Tân, TP.HCM và chi nhánh Đức Hòa, Long An (Tây Ninh). Facebook, TikTok, bản đồ chỉ đường.",
+   "banner": "Liên hệ",
+   "phu": "Loop Production luôn sẵn sàng lắng nghe hai bạn",
+   "anh": "377A0008"
+  },
+  "loi-404": {
+   "tieu_de": "Không tìm thấy trang · Loop Production",
+   "mo_ta": "Trang bạn tìm không còn hoặc đã đổi địa chỉ.",
+   "banner": "Không tìm thấy trang",
+   "phu": "Trang bạn tìm không còn hoặc đã đổi địa chỉ.",
+   "anh": "377A0805"
+  }
+ },
+ "chu": {
+  "bo_anh_tieu": "Bộ ảnh cưới",
+  "bo_anh_phu": "{so_bo} đám cưới Loop đã chụp: chọn một bộ để xem câu chuyện và trọn bộ ảnh phóng sự.",
+  "video_tieu": "Video",
+  "video_tieu_trang_video": "Phim cưới &amp; video ngắn",
+  "video_phu": "Phim cưới, Same Day Edit, pre-wedding và những thước phim ngắn Loop ghi lại trong ngày vui của các cặp đôi.",
+  "content_tieu": "Content đám cưới",
+  "content_phu": "Hậu trường, khoảnh khắc và câu chuyện ngày cưới Loop chia sẻ mỗi tuần trên TikTok và Facebook.",
+  "ban_do_tieu": "Đường đến Loop",
+  "ban_do_phu": "Loop có 2 nơi đón hai bạn: TP.HCM và Long An (nay thuộc Tây Ninh).",
+  "bai_tieu": "Bài viết",
+  "bai_phu": "Kịch bản những ngày cưới Loop đã đồng hành, kể lại qua từng bộ ảnh.",
+  "bai_khac_tieu": "Bài viết khác",
+  "bai_khac_phu": "Những ngày cưới khác Loop đã kể lại qua ống kính.",
+  "lich_tieu": "Lịch của Loop",
+  "lich_phu": "Chọn ngày cưới của hai bạn trên lịch. Ngày đã kín lịch hiện màu xám; ngày thường (thứ 2 – thứ 5) có <b>ưu đãi giảm giá và quà tặng</b> ghi ngay trên lịch.",
+  "dc_tieu": "Câu chuyện của hai bạn",
+  "dc_anh_tieu": "Khoảnh khắc ngày cưới",
+  "dc_anh_phu": "Chạm vào ảnh để xem cỡ lớn.",
+  "dc_khac_tieu": "Những đám cưới khác",
+  "dc_khac_phu": "Mỗi bộ ảnh là một câu chuyện Loop đã được đồng hành."
+ }
+}

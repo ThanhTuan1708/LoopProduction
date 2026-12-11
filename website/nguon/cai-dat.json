@@ -1,0 +1,37 @@
+{
+ "dien_thoai": "0989022432",
+ "zalo": "https://zalo.me/0989022432",
+ "facebook": "https://www.facebook.com/loopproduction.vn",
+ "tiktok": "https://www.tiktok.com/@loopproduction.vn",
+ "youtube": "https://www.youtube.com/@LoopProduction",
+ "ban_quyen": "© Loop Production · Chuyên phóng sự cưới",
+ "chi_nhanh": [
+  {
+   "ma": "studio",
+   "ten": "Loop Production – TP.HCM",
+   "ngan": "510 Kinh Dương Vương, An Lạc, Bình Tân, TP.HCM",
+   "map": "510 Đ. Kinh Dương Vương, An Lạc, Bình Tân, Thành phố Hồ Chí Minh, Việt Nam",
+   "dt": "0989022432",
+   "dc": {
+    "streetAddress": "510 Kinh Dương Vương",
+    "addressLocality": "Phường An Lạc, Quận Bình Tân",
+    "addressRegion": "Thành phố Hồ Chí Minh",
+    "addressCountry": "VN"
+   }
+  },
+  {
+   "ma": "long-an",
+   "ten": "Loop Production – Chi nhánh Long An",
+   "ngan": "35Đ/7, khu phố 4, Đức Hòa, Tây Ninh (Long An cũ)",
+   "map": "35Đ/7, khu phố 4, Đức Hòa, Tây Ninh 82700, Việt Nam",
+   "dt": "0989022432",
+   "dc": {
+    "streetAddress": "35Đ/7, Khu phố 4",
+    "addressLocality": "Đức Hòa",
+    "addressRegion": "Tây Ninh",
+    "postalCode": "82700",
+    "addressCountry": "VN"
+   }
+  }
+ ]
+}

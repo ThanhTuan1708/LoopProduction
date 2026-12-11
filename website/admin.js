@@ -2,6 +2,7 @@
    - Yêu cầu đặt lịch (yeu_cau): duyệt (ngày đó thành "đã kín lịch"), từ chối, xoá.
    - Lịch & ưu đãi (cong_khai/lich): bật / tắt ngày đã kín lịch, ưu đãi riêng từng ngày, ưu đãi ngày thường.
    - Video (cong_khai/video): thêm, xoá, đổi thứ tự video hiện ở trang Sản phẩm.
+   - Sửa trang web: admin-web.js (trang web thật trong khung, bấm vào chữ để sửa, thêm / xoá mục, thay ảnh; ghi vào repo GitHub).
    - Bộ ảnh cưới, Ảnh của trang: admin-anh.js (ghi ảnh vào repo GitHub).
    Mọi chữ khách gửi chỉ được gắn dạng text (không innerHTML) để tránh chèn mã. */
 const C = window.LOOP_FB || {};
@@ -77,24 +78,42 @@ async function chay() {
     if (!laAdmin) { $('adUid').textContent = u.uid; hien('khongQuyen'); return; }
     hien('bang');
     batDau();
+    const dang = document.querySelector('.ad-tab button.dang');
+    if (dang && dang.dataset.tab === 'web') moWeb();
   });
 
   /* ---------- tab ---------- */
   document.querySelectorAll('.ad-tab button').forEach((b) => (b.onclick = () => {
     document.querySelectorAll('.ad-tab button').forEach((x) => x.classList.toggle('dang', x === b));
-    ['yc', 'lich', 'video', 'bo', 'le'].forEach((t) => ($('tab-' + t).hidden = t !== b.dataset.tab));
+    ['web', 'yc', 'lich', 'video', 'bo', 'le'].forEach((t) => ($('tab-' + t).hidden = t !== b.dataset.tab));
     const anh = b.dataset.tab === 'bo' || b.dataset.tab === 'le';
-    $('ghKhung').hidden = !anh;
+    $('ghKhung').hidden = !anh && b.dataset.tab !== 'web';
+    document.body.classList.toggle('ad-rong', b.dataset.tab === 'web');
     if (anh) moAnh(b.dataset.tab);
+    if (b.dataset.tab === 'web') moWeb();
   }));
 
   /* ---------- ảnh (bộ ảnh cưới, ảnh của trang): admin-anh.js, chỉ tải khi mở tab ---------- */
   let modAnh = null;
+  let modAnhGoc = null;
+  const napAnh = () => {
+    if (!modAnhGoc) modAnhGoc = import('/admin-anh.js?v=' + ((window.LOOP_GH || {}).v || ''));
+    if (!modAnh) modAnh = modAnhGoc.then((m) => m.batDau({ db, F, bao, el, $, auth }));
+    return modAnh;
+  };
   async function moAnh(tab) {
+    try { (await napAnh()).mo(tab); } catch (e) { modAnh = modAnhGoc = null; bao('Không mở được mục ảnh: ' + e.message, true); }
+  }
+
+  /* ---------- sửa trang web: admin-web.js ---------- */
+  let modWeb = null;
+  async function moWeb() {
     try {
-      if (!modAnh) modAnh = import('/admin-anh.js?v=' + ((window.LOOP_GH || {}).v || '')).then((m) => m.batDau({ db, F, bao, el, $, auth }));
-      (await modAnh).mo(tab);
-    } catch (e) { modAnh = null; bao('Không mở được mục ảnh: ' + e.message, true); }
+      await napAnh();
+      const goc = await modAnhGoc;
+      if (!modWeb) modWeb = import('/admin-web.js?v=' + ((window.LOOP_GH || {}).vw || '')).then((m) => m.batDau({ dv: goc.dv, bao, el, $ }));
+      (await modWeb).mo();
+    } catch (e) { modWeb = null; bao('Không mở được trình sửa trang: ' + e.message, true); }
   }
 
   /* ---------- dữ liệu ---------- */

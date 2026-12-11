@@ -1,0 +1,565 @@
+/* SỬA TRANG WEB TRỰC TIẾP trong /admin/ (tab "Sửa trang web"): trang web thật hiện trong khung, admin bấm vào chữ để sửa,
+   thêm / xoá mục (thẻ dịch vụ, gói giá, dòng danh sách, đoạn bài viết), thay ảnh, sửa tiêu đề Google, liên hệ, video.
+   Bấm "Lưu" là MỘT commit lên GitHub (dùng mã GitHub + hàm ghi của admin-anh.js), GitHub dựng lại web sau 2–3 phút.
+   Chữ ở đâu thì ghi về đó (xay.py gắn sẵn các thuộc tính):
+   - data-s="<tệp>-<số>"  chữ trong nguon/<tệp>.html (tìm lại đúng thẻ theo mã, thay phần bên trong thẻ)
+   - data-l="<tệp>-<số>"  mục lặp lại trong nguon/<tệp>.html: nhân bản (mã mới cho mọi thẻ con) / xoá
+   - data-jh="tệp|đường"  chữ có định dạng trong tệp JSON (nguon/trang.json); data-thay="{bien}=giá trị" đổi ngược số đã điền
+   - data-j="tệp|đường"   chữ thuần trong tệp JSON (bài viết, bộ ảnh cưới); "bai#2" = đoạn thứ 2 của trường "bai" (cách bằng dòng trống)
+   - data-jl="tệp|đường"  mục của một mảng JSON (đoạn bài viết): thêm / xoá
+   Chữ admin gõ đi qua bộ lọc: chỉ giữ b / i / em / strong / small / br / span / a (href) / u / sup / sub, nên không chèn được mã. */
+let D;                          // { dv (admin-anh.js), bao, el, $ }
+let el;
+const W = window.LOOP_WEB || { trang: [], bien: {} };
+const CHO_PHEP = new Set(['B', 'STRONG', 'I', 'EM', 'SMALL', 'BR', 'SPAN', 'A', 'U', 'SUP', 'SUB', 'S', 'MARK']);
+const THUOC_TINH = { A: ['href', 'target', 'rel', 'class'], SPAN: ['class'], I: ['class'], B: ['class'] };
+const CHUA = (x) => x.matches('[data-s],[data-j],[data-jh]');
+
+let ops = [];                   // thay đổi chưa lưu
+let khung, frame, doc, cheDo = 'sua', dangSua = null, thanhMuc = null, thanhAnh = null, slugHien = '';
+
+export function batDau(ctx) {
+  D = ctx; el = ctx.el;
+  window.addEventListener('beforeunload', (ev) => { if (ops.length) { ev.preventDefault(); ev.returnValue = ''; } });
+  return { mo };
+}
+
+/* ---------- khung ---------- */
+async function mo() {
+  document.body.classList.add('ad-rong');
+  khung = D.$('tab-web');
+  if (frame) return;
+  if (!(await D.dv.san())) { khung.replaceChildren(el('p', { class: 'trong', text: 'Cần kết nối GitHub (ô phía trên) để lưu thay đổi lên web.' })); return; }
+  const chon = el('select', { class: 'web-trang', 'aria-label': 'Trang', onchange: () => den(chon.value) },
+    W.trang.map((t) => el('option', { value: t.slug, text: (t.slug ? '/' + t.slug + '/' : 'Trang chủ') + ' · ' + t.ten })));
+  const nutLuu = el('button', { type: 'button', class: 'ad-nut', id: 'webLuu', onclick: luu, disabled: true, text: 'Lưu lên web' });
+  const nutBo = el('button', { type: 'button', class: 'ad-nut phu', id: 'webBo', onclick: boHet, disabled: true, text: 'Bỏ thay đổi' });
+  const cd = el('div', { class: 'web-che-do', role: 'group', 'aria-label': 'Chế độ' },
+    el('button', { type: 'button', class: 'dang', 'data-c': 'sua', onclick: () => doiCheDo('sua'), text: 'Sửa' }),
+    el('button', { type: 'button', 'data-c': 'xem', onclick: () => doiCheDo('xem'), text: 'Xem (bấm link được)' }));
+  const may = el('div', { class: 'web-che-do', role: 'group', 'aria-label': 'Màn hình' },
+    el('button', { type: 'button', class: 'dang', 'data-m': '', onclick: (ev) => doiMay(ev, ''), text: 'Máy tính' }),
+    el('button', { type: 'button', 'data-m': 'dt', onclick: (ev) => doiMay(ev, 'dt'), text: 'Điện thoại' }));
+  frame = el('iframe', { class: 'web-frame', title: 'Trang web (chế độ sửa)' });
+  frame.addEventListener('load', napTrang);
+  khung.replaceChildren(
+    el('div', { class: 'web-thanh' }, chon, cd, may,
+      el('button', { type: 'button', class: 'ad-nut phu', onclick: suaSeo, text: 'Tiêu đề Google' }),
+      el('button', { type: 'button', class: 'ad-nut phu', onclick: suaLienHe, text: 'Liên hệ & chi nhánh' }),
+      el('button', { type: 'button', class: 'ad-nut phu', onclick: suaVideo, text: 'Video' }),
+      el('span', { class: 'web-dem', id: 'webDem' }), nutBo, nutLuu),
+    el('p', { class: 'ad-ghi web-huong-dan', text: 'Bấm vào chữ để sửa (Enter: xong, Shift+Enter: xuống dòng, Esc: huỷ). Rê chuột lên một mục để thêm (＋) hoặc xoá (✕), lên ảnh để thay ảnh. Sửa xong bấm "Lưu lên web": web cập nhật sau khoảng 2–3 phút. Chữ đổi màu xanh là đã sửa, chưa lưu.' }),
+    el('div', { class: 'web-khung' }, frame));
+  den('');
+}
+
+function den(slug) {
+  slugHien = slug;
+  const s = D.$('tab-web').querySelector('.web-trang'); if (s) s.value = slug;
+  frame.src = '/' + (slug ? slug + '/' : '') + '?chu-de=mau';      // bộ ảnh mẫu: ảnh trong khung là đúng tệp anh/... sẽ thay
+}
+
+function doiCheDo(c) {
+  cheDo = c;
+  khung.querySelectorAll('[data-c]').forEach((b) => b.classList.toggle('dang', b.dataset.c === c));
+  if (doc) { ketThucSua(true); doc.body.classList.toggle('sua-bat', c === 'sua'); anThanh(); }
+}
+function doiMay(ev, m) {
+  khung.querySelectorAll('[data-m]').forEach((b) => b.classList.toggle('dang', b.dataset.m === m));
+  frame.classList.toggle('dt', m === 'dt');
+}
+
+const demLai = () => {
+  const n = ops.length;
+  D.$('webDem').textContent = n ? n + ' thay đổi chưa lưu' : '';
+  D.$('webLuu').disabled = D.$('webBo').disabled = !n;
+};
+
+/* ---------- gắn chế độ sửa vào trang trong khung ---------- */
+function napTrang() {
+  try { doc = frame.contentDocument; } catch (e) { doc = null; }
+  if (!doc || !doc.body) return;
+  const p = frame.contentWindow.location.pathname.replace(/^\/|\/$/g, '');
+  slugHien = p; const s = khung.querySelector('.web-trang'); if (s && [...s.options].some((o) => o.value === p)) s.value = p;
+  dangSua = null;
+  const st = doc.createElement('style');
+  st.textContent = `
+    .hien-dan { opacity: 1 !important; transform: none !important; transition: none !important; }
+    body.sua-bat [data-s], body.sua-bat [data-j], body.sua-bat [data-jh] { cursor: text; outline: 1px dashed transparent; outline-offset: 4px; }
+    body.sua-bat [data-s]:hover, body.sua-bat [data-j]:hover, body.sua-bat [data-jh]:hover { outline-color: #C8452E; }
+    .sua-dang { outline: 2px solid #C8452E !important; outline-offset: 4px; }
+    .sua-doi { outline: 2px solid #2E7D32 !important; outline-offset: 4px; }
+    .sua-xoa { opacity: .25 !important; outline: 2px dashed #C8452E !important; pointer-events: none; }
+    .sua-thanh { position: absolute; z-index: 99999; display: flex; gap: 4px; font: 600 13px/1 system-ui, sans-serif; }
+    .sua-thanh button { padding: 7px 10px; border: 0; border-radius: 3px; background: #1d1d1d; color: #fff; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,.35); font: inherit; }
+    .sua-thanh button:hover { background: #C8452E; }
+    .sua-thanh[hidden] { display: none; }
+    .sua-bang { position: fixed; z-index: 99999; display: flex; gap: 2px; padding: 4px; background: #1d1d1d; border-radius: 4px; box-shadow: 0 4px 14px rgba(0,0,0,.35); }
+    .sua-bang button { min-width: 32px; padding: 6px 9px; border: 0; background: none; color: #fff; cursor: pointer; font: 600 14px/1 system-ui, sans-serif; }
+    .sua-bang button:hover { background: #444; }
+  `;
+  doc.head.append(st);
+  doc.querySelectorAll('.hien-dan').forEach((x) => x.classList.add('thay'));
+  doc.body.classList.toggle('sua-bat', cheDo === 'sua');
+  // đánh dấu lại phần đã sửa / đã xoá trên trang này (thay đổi chưa lưu vẫn giữ khi chuyển trang)
+  for (const o of ops) {
+    if (o.loai === 'chu' || o.loai === 'jchu') { const x = timTrongTrang(o); if (x) { x.innerHTML = o.html; x.classList.add('sua-doi'); } }
+    if (o.loai === 'xoa' || o.loai === 'jxoa') { const x = timTrongTrang(o); if (x) x.classList.add('sua-xoa'); }
+  }
+  thanhMuc = doc.createElement('div'); thanhMuc.className = 'sua-thanh'; thanhMuc.hidden = true;
+  thanhAnh = doc.createElement('div'); thanhAnh.className = 'sua-thanh'; thanhAnh.hidden = true;
+  doc.body.append(thanhMuc, thanhAnh);
+  doc.addEventListener('click', bam, true);
+  doc.addEventListener('submit', (ev) => { if (cheDo === 'sua') ev.preventDefault(); }, true);
+  doc.addEventListener('mouseover', re, true);
+  doc.addEventListener('keydown', phim, true);
+  doc.addEventListener('paste', dan, true);
+  doc.defaultView.addEventListener('scroll', anThanh, { passive: true });
+}
+
+function timTrongTrang(o) {
+  const sel = o.loai === 'chu' ? `[data-s="${o.id}"]` : o.loai === 'xoa' ? `[data-l="${o.id}"]`
+    : o.loai === 'jchu' ? `[${o.kieu}="${o.tep}|${o.duong}"]` : `[data-jl="${o.tep}|${o.duong}"]`;
+  return doc.querySelector(sel);
+}
+
+function anThanh() { if (thanhMuc) thanhMuc.hidden = true; if (thanhAnh) thanhAnh.hidden = true; }
+
+function datThanh(t, muc, ben) {               // đặt thanh nút ở góc trên (phải / trái) của phần tử
+  const r = muc.getBoundingClientRect(), w = doc.defaultView;
+  t.hidden = false;
+  const tw = t.offsetWidth;
+  t.style.top = Math.max(w.scrollY + 4, r.top + w.scrollY - (ben === 'trai' ? -6 : 30)) + 'px';
+  t.style.left = (ben === 'trai' ? r.left + 6 : Math.max(4, r.right - tw)) + w.scrollX + 'px';
+}
+
+function nut(chu, title, f) {
+  const b = doc.createElement('button'); b.type = 'button'; b.textContent = chu; b.title = title;
+  b.addEventListener('click', (ev) => { ev.preventDefault(); ev.stopPropagation(); f(); });
+  return b;
+}
+
+/* rê chuột: thanh ＋ ✕ cho mục lặp lại, nút "Thay ảnh" cho ảnh */
+function re(ev) {
+  if (cheDo !== 'sua' || ev.target.closest('.sua-thanh, .sua-bang')) return;
+  const muc = ev.target.closest('[data-l], [data-jl]');
+  if (muc && !muc.classList.contains('sua-xoa')) {
+    thanhMuc.replaceChildren(nut('＋ Thêm', 'Thêm một mục giống mục này ngay sau nó', () => themMuc(muc)), nut('✕ Xoá', 'Xoá mục này', () => xoaMuc(muc)));
+    datThanh(thanhMuc, muc, 'phai');
+  } else if (!ev.target.closest('.sua-thanh')) thanhMuc.hidden = true;
+  const img = ev.target.closest('img') || (ev.target.closest('figure, .o-anh, .anh, a[data-o]') || { querySelector: () => null }).querySelector('img');
+  const ma = img && maAnh(img);
+  if (ma) {
+    thanhAnh.replaceChildren(nut(ma.bo ? 'Ảnh của bộ ảnh cưới' : 'Thay ảnh', ma.bo ? 'Ảnh này thuộc một bộ ảnh cưới: sửa ở tab Bộ ảnh cưới' : 'Thay ảnh ' + ma.ma, () => thayAnh(ma)));
+    datThanh(thanhAnh, img, 'trai');
+  } else if (!ev.target.closest('.sua-thanh')) thanhAnh.hidden = true;
+}
+
+function maAnh(img) {                           // ảnh lẻ anh/<mã>.jpg (kể cả vị trí đổi theo chủ đề) | ảnh bộ ảnh cưới
+  if (img.closest('header, footer, .noi')) return null;
+  const o = img.getAttribute('data-o');
+  if (o) return { ma: o.replace(/-nho$/, '') };
+  const s = (img.getAttribute('src') || '').split('?')[0];
+  let m = /^\/anh\/([\w-]+?)(?:-nho)?\.(?:jpg|png)$/.exec(s);
+  if (m) return { ma: m[1] };
+  m = /^\/anh\/chu-de\/([\w-]+)\//.exec(s);
+  return m ? { bo: m[1] } : null;
+}
+
+async function thayAnh(ma) {
+  anThanh();
+  if (ma.bo) { D.bao('Ảnh của bộ ảnh cưới: mở tab "Bộ ảnh cưới" để thêm / xoá / đổi ảnh của bộ đó.'); return; }
+  const f = await chonTep(ma.ma.endsWith('logo') ? 'image/png' : 'image/jpeg,image/png,image/webp');
+  if (!f) return;
+  try { await D.dv.thayAnhMa(ma.ma, f); } catch (e) { D.bao(e.message, true); }
+}
+function chonTep(accept) {
+  return new Promise((ok) => {
+    const i = el('input', { type: 'file', accept });
+    i.addEventListener('change', () => ok(i.files[0] || null));
+    i.click();
+  });
+}
+
+/* ---------- sửa chữ ---------- */
+function bam(ev) {
+  if (cheDo !== 'sua') return;
+  if (ev.target.closest('.sua-thanh, .sua-bang')) return;
+  const x = ev.target.closest('[data-s], [data-j], [data-jh]');
+  if (ev.target.closest('a, button, label, summary') || x) { ev.preventDefault(); }
+  if (!x || x.classList.contains('sua-xoa') || x.closest('.sua-xoa')) { if (dangSua && !ev.target.closest('.sua-dang')) ketThucSua(); return; }
+  if (dangSua === x) return;
+  ketThucSua();
+  batDauSua(x);
+}
+
+function batDauSua(x) {
+  dangSua = x;
+  x.dataset.goc = x.innerHTML;
+  x.dataset.chuan = x.hasAttribute('data-j') ? chuThuan(x) : loc(x);
+  x.contentEditable = x.hasAttribute('data-j') ? 'plaintext-only' : 'true';
+  if (x.contentEditable !== 'plaintext-only' && x.hasAttribute('data-j')) x.contentEditable = 'true';
+  x.classList.add('sua-dang');
+  x.focus();
+  if (!x.hasAttribute('data-j')) hienBang(x);
+}
+
+function hienBang(x) {                          // B, I, link cho chữ có định dạng
+  const b = doc.createElement('div'); b.className = 'sua-bang';
+  const lenh = (chu, title, f) => { const n = doc.createElement('button'); n.type = 'button'; n.innerHTML = chu; n.title = title; n.addEventListener('mousedown', (ev) => { ev.preventDefault(); f(); }); return n; };
+  b.append(lenh('<b>B</b>', 'Đậm', () => doc.execCommand('bold')), lenh('<i>I</i>', 'Nghiêng', () => doc.execCommand('italic')),
+    lenh('Link', 'Sửa / thêm đường dẫn', () => suaLink(x)), lenh('✓', 'Xong', () => ketThucSua()));
+  doc.body.append(b);
+  const r = x.getBoundingClientRect();
+  b.style.top = Math.max(4, r.top - 44) + 'px'; b.style.left = Math.max(4, r.left) + 'px';
+  x._bang = b;
+}
+
+async function suaLink(x) {
+  const sel = doc.getSelection();
+  const a = sel.anchorNode && (sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement).closest('a');
+  const coChon = sel.rangeCount && !sel.isCollapsed;
+  const vung = coChon ? sel.getRangeAt(0).cloneRange() : null;
+  const o = el('input', { type: 'text', value: a && x.contains(a) ? a.getAttribute('href') : '', placeholder: '/bang-gia/  hoặc  https://…' });
+  const v = await D.dv.hoi([el('h3', { text: a ? 'Sửa đường dẫn' : 'Thêm đường dẫn' }),
+    el('p', { class: 'ad-ghi', text: a ? 'Đường dẫn của chữ đang chọn. Để trống rồi bấm Lưu để bỏ link.' : 'Bôi đen chữ cần gắn link trước khi bấm "Link".' }), o],
+  [['Lưu', () => o.value.trim()], ['Huỷ', undefined, 'phu']]);
+  if (v === undefined) return;
+  if (a && x.contains(a)) {
+    if (!v) a.replaceWith(...a.childNodes); else { a.setAttribute('href', v); if (/^https?:/.test(v)) { a.target = '_blank'; a.rel = 'noopener'; } else { a.removeAttribute('target'); a.removeAttribute('rel'); } }
+  } else if (v && vung) {
+    sel.removeAllRanges(); sel.addRange(vung);
+    doc.execCommand('createLink', false, v);
+  }
+  x.focus();
+}
+
+function phim(ev) {
+  if (!dangSua || !dangSua.contains(ev.target)) return;
+  if (ev.key === 'Escape') { ev.preventDefault(); dangSua.innerHTML = dangSua.dataset.goc; ketThucSua(true); }
+  else if (ev.key === 'Enter' && (!ev.shiftKey || dangSua.hasAttribute('data-j'))) { ev.preventDefault(); ketThucSua(); }
+  else if (ev.key === 'Enter') { ev.preventDefault(); doc.execCommand('insertLineBreak'); }
+}
+function dan(ev) {
+  if (!dangSua || !dangSua.contains(ev.target)) return;
+  ev.preventDefault();
+  doc.execCommand('insertText', false, (ev.clipboardData.getData('text/plain') || '').replace(/\s*\n\s*/g, ' '));
+}
+
+function ketThucSua(boQua) {
+  const x = dangSua;
+  if (!x) return;
+  dangSua = null;
+  x.removeAttribute('contenteditable'); x.classList.remove('sua-dang');
+  if (x._bang) { x._bang.remove(); x._bang = null; }
+  if (boQua) return;
+  const thuan = x.hasAttribute('data-j');
+  const moi = thuan ? chuThuan(x) : loc(x);
+  if (moi === x.dataset.chuan) { x.innerHTML = x.dataset.goc; return; }
+  if (thuan) x.textContent = moi; else x.innerHTML = moi;
+  ghiChu(x, moi);
+  x.classList.add('sua-doi');
+}
+
+function ghiChu(x, moi) {
+  if (x._item) { x._item[x._k] = moi; return; }               // đoạn bài viết mới thêm (chưa có trong tệp)
+  let o;
+  if (x.hasAttribute('data-s')) o = { loai: 'chu', id: x.dataset.s, tep: tepCua(x.dataset.s), html: moi, ghi: veToken(moi) };
+  else {
+    const kieu = x.hasAttribute('data-j') ? 'data-j' : 'data-jh';
+    const [tep, duong] = x.getAttribute(kieu).split('|');
+    let gia = moi;
+    if (kieu === 'data-jh' && x.dataset.thay) for (const cap of x.dataset.thay.split(';')) { const [k, v] = cap.split('='); gia = gia.replace(v, k); }
+    o = { loai: 'jchu', kieu, tep, duong, html: x.innerHTML, gia };
+  }
+  ops = ops.filter((c) => !(c.loai === o.loai && (o.id ? c.id === o.id : c.tep === o.tep && c.duong === o.duong)));
+  ops.push(o);
+  demLai();
+}
+
+const tepCua = (id) => 'nguon/' + id.replace(/-[^-]+$/, '') + '.html';
+const veToken = (h) => Object.entries(W.bien).sort((a, b) => b[1].length - a[1].length).reduce((s, [k, v]) => (v ? s.split(v).join(k) : s), h);
+const chuThuan = (x) => x.textContent.replace(/\s+/g, ' ').trim();       // textContent: không theo CSS (chữ HOA vẫn giữ chữ gốc)
+
+/* chữ có định dạng -> HTML sạch (chỉ thẻ chữ được phép), viết như nguồn: & < > thành &amp; &lt; &gt; */
+function loc(x) {
+  const thoat = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const ra = (n) => {
+    let s = '';
+    for (const c of n.childNodes) {
+      if (c.nodeType === 3) s += thoat(c.nodeValue.replace(/ /g, ' '));
+      else if (c.nodeType === 1) {
+        if (c.classList && (c.classList.contains('sua-bang') || c.classList.contains('sua-thanh'))) continue;
+        const t = c.tagName;
+        if (t === 'DIV' || t === 'P') { s += (s ? '<br>' : '') + ra(c); continue; }
+        if (!CHO_PHEP.has(t)) { s += ra(c); continue; }
+        if (t === 'BR') { s += '<br>'; continue; }
+        const tt = [...c.attributes].filter((a) => (THUOC_TINH[t] || []).includes(a.name) && !(a.name === 'href' && /^\s*javascript:/i.test(a.value)))
+          .map((a) => ` ${a.name}="${a.value.replace(/&/g, '&amp;').replace(/"/g, '&quot;')}"`).join('');     // giữ thứ tự thuộc tính như nguồn
+        const tag = t.toLowerCase(), con = ra(c);
+        if (!con && t !== 'A') continue;
+        s += `<${tag}${tt}>${con}</${tag}>`;
+      }
+    }
+    return s;
+  };
+  return ra(x).replace(/([^\n ]) {2,}/g, '$1 ').replace(/(<br>)+$/, '').trim();   // giữ thụt đầu dòng như nguồn
+}
+
+/* ---------- thêm / xoá mục ---------- */
+const ngauNhien = () => 'x' + Math.random().toString(36).slice(2, 7);
+
+function themMuc(muc) {
+  anThanh(); ketThucSua();
+  const ban = muc.cloneNode(true);
+  ban.classList.remove('sua-doi', 'sua-dang');
+  ban.querySelectorAll('.sua-doi').forEach((x) => x.classList.remove('sua-doi'));
+  if (muc.hasAttribute('data-l')) {
+    const doi = {};
+    for (const x of [ban, ...ban.querySelectorAll('[data-s], [data-l]')]) {
+      for (const a of ['s', 'l']) {
+        const cu = x.dataset[a];
+        if (!cu) continue;
+        const moi = cu.replace(/-[^-]+$/, '') + '-' + ngauNhien();
+        doi[cu] = moi; x.dataset[a] = moi;
+      }
+    }
+    muc.after(ban);
+    ops.push({ loai: 'them', tep: tepCua(muc.dataset.l), sau: muc.dataset.l, goc: Object.keys(doi).find((k) => doi[k] === ban.dataset.l), doi });
+  } else {                                       // đoạn bài viết (mảng JSON [tiêu đề, đoạn văn])
+    const [tep, duong] = muc.dataset.jl.split('|');
+    const item = ['Tiêu đề đoạn mới', 'Nội dung đoạn mới: bấm vào để viết.'];
+    ban.removeAttribute('data-jl');
+    ban.querySelectorAll('figure, .vd').forEach((x) => x.remove());
+    const cac = ban.querySelectorAll('[data-j]');
+    cac.forEach((x, i) => { x.removeAttribute('data-j'); x.setAttribute('data-j', 'moi|' + i); x._item = item; x._k = i; x.textContent = item[i]; });
+    ban._item = item;
+    muc.after(ban);
+    ops.push({ loai: 'jthem', tep, sau: muc._item ? { item: muc._item } : { duong }, item });
+  }
+  ban.classList.add('sua-doi');
+  demLai();
+}
+
+function xoaMuc(muc) {
+  anThanh(); ketThucSua();
+  if (muc.hasAttribute('data-l')) {
+    const id = muc.dataset.l;
+    const them = ops.find((o) => o.loai === 'them' && o.doi[o.goc] === id);
+    if (them) { ops = ops.filter((o) => o !== them && !(o.loai === 'chu' && Object.values(them.doi).includes(o.id))); muc.remove(); }
+    else { ops.push({ loai: 'xoa', id, tep: tepCua(id) }); muc.classList.add('sua-xoa'); }
+  } else if (muc._item) {
+    ops = ops.filter((o) => !(o.loai === 'jthem' && o.item === muc._item)); muc.remove();
+  } else {
+    const [tep, duong] = muc.dataset.jl.split('|');
+    ops.push({ loai: 'jxoa', tep, duong }); muc.classList.add('sua-xoa');
+  }
+  demLai();
+}
+
+function boHet() {
+  ops = []; demLai();
+  frame.contentWindow.location.reload();
+}
+
+/* ---------- áp thay đổi vào mã nguồn ---------- */
+function timThe(src, thuoc, id) {               // vị trí thẻ có thuoc="id": s (đầu thẻ mở), a (sau thẻ mở), b (trước thẻ đóng), e (sau thẻ đóng)
+  const k = src.indexOf(`${thuoc}="${id}"`);
+  if (k < 0) return null;
+  const s = src.lastIndexOf('<', k);
+  const tag = /^<([a-zA-Z0-9]+)/.exec(src.slice(s))[1];
+  const a = src.indexOf('>', k) + 1;
+  const re = new RegExp(`<(/?)${tag}\\b[^>]*>`, 'gi');
+  re.lastIndex = a;
+  let sau = 1, m;
+  while ((m = re.exec(src))) {
+    if (m[1]) { if (--sau === 0) return { s, a, b: m.index, e: m.index + m[0].length }; }
+    else if (!m[0].endsWith('/>')) sau++;
+  }
+  return null;
+}
+
+function apMau(src, cac, canh) {                // nguon/*.html
+  for (const o of cac.filter((o) => o.loai === 'them')) {
+    const v = timThe(src, 'data-l', o.sau), g = timThe(src, 'data-l', o.goc);
+    if (!v || !g) { canh.push(o); continue; }
+    let doan = src.slice(g.s, g.e);
+    for (const [cu, moi] of Object.entries(o.doi)) doan = doan.split(`data-s="${cu}"`).join(`data-s="${moi}"`).split(`data-l="${cu}"`).join(`data-l="${moi}"`);
+    const dauDong = src.lastIndexOf('\n', v.s - 1) + 1, thut = src.slice(dauDong, v.s);
+    const rieng = !thut.trim() && (src[v.e] === '\n' || v.e === src.length);
+    src = src.slice(0, v.e) + (rieng ? '\n' + thut + doan : doan) + src.slice(v.e);
+  }
+  for (const o of cac.filter((o) => o.loai === 'chu')) {
+    const v = timThe(src, 'data-s', o.id);
+    if (!v) { canh.push(o); continue; }
+    src = src.slice(0, v.a) + o.ghi + src.slice(v.b);
+  }
+  for (const o of cac.filter((o) => o.loai === 'xoa')) {
+    const v = timThe(src, 'data-l', o.id);
+    if (!v) { canh.push(o); continue; }
+    const dauDong = src.lastIndexOf('\n', v.s - 1) + 1;
+    if (!src.slice(dauDong, v.s).trim() && src[v.e] === '\n') src = src.slice(0, dauDong) + src.slice(v.e + 1);
+    else src = src.slice(0, v.s) + src.slice(v.e);
+  }
+  return src;
+}
+
+function apJson(src, cac, canh) {               // tệp JSON: giữ cách thụt dòng của tệp
+  const obj = JSON.parse(src);
+  const thut = (/\n( +)\S/.exec(src) || [, ' '])[1].length;
+  const lay = (duong) => { const ps = duong.split('.'); const k = ps.pop(); let o = obj; for (const p of ps) { if (o == null) return [null, k]; o = o[p]; } return [o, k]; };
+  // tìm hết chỗ trước khi đổi (xoá / thêm làm lệch số thứ tự)
+  const viec = cac.map((o) => {
+    if (o.loai === 'jchu') { const [cha, k] = lay(o.duong.split('#')[0]); return { o, cha, k }; }
+    if (o.loai === 'jxoa') { const [mang, k] = lay(o.duong); return { o, mang, item: mang && mang[k] }; }
+    if (o.loai === 'jthem') { if (o.sau.item) return { o, sauItem: o.sau.item }; const [mang, k] = lay(o.sau.duong); return { o, mang, sauItem: mang && mang[k] }; }
+    return { o };
+  });
+  for (const v of viec.filter((v) => v.o.loai === 'jchu')) {
+    if (!v.cha || !(v.k in v.cha) && !v.o.duong.includes('#')) { canh.push(v.o); continue; }
+    if (v.o.duong.includes('#')) {
+      const so = +v.o.duong.split('#')[1], ds = String(v.cha[v.k] || '').split('\n\n');
+      ds[so] = v.o.gia; v.cha[v.k] = ds.join('\n\n');
+    } else v.cha[v.k] = v.o.gia;
+  }
+  for (const v of viec.filter((v) => v.o.loai === 'jthem')) {
+    let mang = v.mang;
+    if (!mang) mang = viec.map((x) => x.mang).find((m) => m && m.includes(v.sauItem));
+    if (!mang) { const tim = (o) => (Array.isArray(o) && o.includes(v.sauItem) ? o : o && typeof o === 'object' ? Object.values(o).map(tim).find(Boolean) : null); mang = tim(obj); }
+    const i = mang ? mang.indexOf(v.sauItem) : -1;
+    if (i < 0) { canh.push(v.o); continue; }
+    mang.splice(i + 1, 0, v.o.item);
+  }
+  for (const v of viec.filter((v) => v.o.loai === 'jxoa')) {
+    const i = v.mang ? v.mang.indexOf(v.item) : -1;
+    if (i < 0) { canh.push(v.o); continue; }
+    v.mang.splice(i, 1);
+  }
+  for (const v of viec.filter((v) => v.o.loai === 'jfn')) v.o.fn(obj);
+  return jsonDep(obj, thut, /\n\s*\[(?:"|-?\d)[^\n]*\],?\n/.test(src)) + (src.endsWith('\n') ? '\n' : '');
+}
+
+/* như JSON.stringify(o, null, thut); gonMang: mảng chỉ có chữ / số viết trên một dòng ["a", "b"] (kiểu nguon/bai-viet.json) */
+function jsonDep(o, thut, gonMang, lui = '') {
+  const vao = lui + ' '.repeat(thut);
+  if (Array.isArray(o)) {
+    if (!o.length) return '[]';
+    if (gonMang && o.every((x) => x === null || typeof x !== 'object')) return '[' + o.map((x) => JSON.stringify(x)).join(', ') + ']';
+    return '[\n' + o.map((x) => vao + jsonDep(x, thut, gonMang, vao)).join(',\n') + '\n' + lui + ']';
+  }
+  if (o && typeof o === 'object') {
+    const k = Object.keys(o).filter((x) => o[x] !== undefined);
+    if (!k.length) return '{}';
+    return '{\n' + k.map((x) => vao + JSON.stringify(x) + ': ' + jsonDep(o[x], thut, gonMang, vao)).join(',\n') + '\n' + lui + '}';
+  }
+  return JSON.stringify(o);
+}
+
+async function luu() {
+  ketThucSua();
+  if (!ops.length) return;
+  const cacTep = [...new Set(ops.map((o) => o.tep))];
+  const canh = [], n = ops.length, gui = ops;
+  const thay = cacTep.map((tep) => ({ p: tep, suaChu: (cu) => {
+    if (cu == null) throw new Error('Không thấy tệp ' + tep + ' trên GitHub');
+    const cac = gui.filter((o) => o.tep === tep);
+    return tep.endsWith('.json') ? apJson(cu, cac, canh) : apMau(cu, cac, canh);
+  } }));
+  const ok = await D.dv.ghiLen(`Admin: sửa nội dung web (${n} thay đổi)`, thay);
+  if (!ok) return;
+  ops = ops.filter((o) => !gui.includes(o)); demLai();
+  if (doc) doc.querySelectorAll('.sua-doi').forEach((x) => x.classList.remove('sua-doi'));
+  if (doc) doc.querySelectorAll('.sua-xoa').forEach((x) => x.remove());
+  if (canh.length) D.bao(`Đã lưu, nhưng ${canh.length} chỗ không còn trong mã nguồn (có thể vừa có người sửa) nên bỏ qua.`, true);
+}
+
+/* ---------- tiêu đề Google, liên hệ, video (sửa qua hộp thoại) ---------- */
+function themViec(o) { ops.push(o); demLai(); D.bao('Đã ghi lại thay đổi: bấm "Lưu lên web" để đưa lên.'); }
+
+async function docJson(p) { return JSON.parse(await D.dv.docChu(p)); }
+
+async function suaSeo() {
+  const slug = slugHien;
+  const goc = slug.split('/')[0];
+  if (slug.includes('/')) {
+    D.bao(goc === 'bai-viet' ? 'Tiêu đề Google của bài viết lấy từ tiêu đề bài: bấm vào tiêu đề trên banner để sửa.' : 'Tiêu đề Google của bộ ảnh lấy từ tên bộ ảnh: bấm vào tên trên banner để sửa.');
+    return;
+  }
+  const tr = await docJson('nguon/trang.json');
+  const t = tr.trang[slug];
+  if (!t) { D.bao('Trang này chưa có trong nguon/trang.json.', true); return; }
+  const td = el('input', { type: 'text', value: t.tieu_de, maxlength: 120 }), mt = el('textarea', { rows: 4, maxlength: 300 });
+  mt.value = t.mo_ta;
+  const dem = el('small', { class: 'ad-ghi' });
+  const capNhat = () => { dem.textContent = `Tiêu đề ${td.value.length} ký tự (nên dưới 65) · mô tả ${mt.value.length} ký tự (nên 120–160).`; };
+  td.oninput = mt.oninput = capNhat; capNhat();
+  const ok = await D.dv.hoi([el('h3', { text: 'Tiêu đề Google · ' + (slug ? '/' + slug + '/' : 'Trang chủ') }),
+    el('p', { class: 'ad-ghi', text: 'Chữ hiện trên kết quả tìm kiếm Google và khi gửi link qua Zalo / Facebook. {so_bo} = số bộ ảnh cưới (web tự điền).' }),
+    el('label', { class: 'bo-truong' }, el('span', { text: 'Tiêu đề' }), td), el('label', { class: 'bo-truong' }, el('span', { text: 'Mô tả' }), mt), dem],
+  [['Ghi lại', true], ['Huỷ', false, 'phu']]);
+  if (!ok) return;
+  const v = { tieu_de: td.value.trim(), mo_ta: mt.value.trim() };
+  themViec({ loai: 'jfn', tep: 'nguon/trang.json', fn: (o) => Object.assign(o.trang[slug], v) });
+}
+
+async function suaLienHe() {
+  const cd = await docJson('nguon/cai-dat.json');
+  const o = (v, ph) => el('input', { type: 'text', value: v || '', placeholder: ph || '' });
+  const f = { dien_thoai: o(cd.dien_thoai, '0989022432'), zalo: o(cd.zalo), facebook: o(cd.facebook), tiktok: o(cd.tiktok), youtube: o(cd.youtube), ban_quyen: o(cd.ban_quyen) };
+  const nhan = { dien_thoai: 'Số điện thoại (viết liền)', zalo: 'Link Zalo', facebook: 'Link Facebook', tiktok: 'Link TikTok', youtube: 'Link YouTube', ban_quyen: 'Dòng cuối chân trang' };
+  const ds = el('div', { class: 'web-cn' });
+  const theCn = (c) => {
+    const x = { ten: o(c.ten, 'Loop Production – Chi nhánh …'), ngan: o(c.ngan, 'Địa chỉ ngắn hiện trên web'), map: o(c.map, 'Địa chỉ đúng như Google Maps ghi'), dt: o(c.dt, '0989022432'),
+      duong: o((c.dc || {}).streetAddress, 'Số nhà, đường'), khu: o((c.dc || {}).addressLocality, 'Phường / quận / huyện'), tinh: o((c.dc || {}).addressRegion, 'Tỉnh / thành phố') };
+    const the = el('div', { class: 'ad-khoi web-cn-the' },
+      el('label', { class: 'bo-truong' }, el('span', { text: 'Tên chi nhánh' }), x.ten),
+      el('label', { class: 'bo-truong' }, el('span', { text: 'Địa chỉ hiện trên web' }), x.ngan),
+      el('label', { class: 'bo-truong' }, el('span', { text: 'Địa chỉ cho bản đồ' }), x.map, el('small', { text: 'Chép đúng địa chỉ Google Maps hiện (có "Đ." và "Việt Nam") để bản đồ cắm ghim đúng số nhà.' })),
+      el('label', { class: 'bo-truong' }, el('span', { text: 'Số điện thoại' }), x.dt),
+      el('div', { class: 'bo-hai' }, el('label', { class: 'bo-truong' }, el('span', { text: 'Số nhà, đường (cho Google)' }), x.duong),
+        el('label', { class: 'bo-truong' }, el('span', { text: 'Phường / quận' }), x.khu), el('label', { class: 'bo-truong' }, el('span', { text: 'Tỉnh / thành' }), x.tinh)),
+      el('button', { type: 'button', class: 'ad-nut phu', onclick: () => { if (ds.children.length > 1) the.remove(); else D.bao('Cần ít nhất một chi nhánh.', true); }, text: 'Xoá chi nhánh này' }));
+    the._lay = () => ({ ...c, ma: c.ma || x.ten.value.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[đĐ]/g, 'd').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''),
+      ten: x.ten.value.trim(), ngan: x.ngan.value.trim(), map: x.map.value.trim(), dt: x.dt.value.replace(/\D/g, ''),
+      dc: { ...(c.dc || { addressCountry: 'VN' }), streetAddress: x.duong.value.trim(), addressLocality: x.khu.value.trim(), addressRegion: x.tinh.value.trim() } });
+    return the;
+  };
+  cd.chi_nhanh.forEach((c) => ds.append(theCn(c)));
+  const ok = await D.dv.hoi([el('h3', { text: 'Liên hệ & chi nhánh' }),
+    el('p', { class: 'ad-ghi', text: 'Số điện thoại, Zalo, mạng xã hội dùng ở chân trang, nút nổi, trang Liên hệ, bản đồ và dữ liệu cho Google.' }),
+    ...Object.keys(f).map((k) => el('label', { class: 'bo-truong' }, el('span', { text: nhan[k] }), f[k])),
+    el('h3', { text: 'Chi nhánh' }), ds,
+    el('button', { type: 'button', class: 'ad-nut phu', onclick: () => ds.append(theCn({ dc: { addressCountry: 'VN' } })), text: '+ Thêm chi nhánh' })],
+  [['Ghi lại', true], ['Huỷ', false, 'phu']]);
+  if (!ok) return;
+  const moi = Object.fromEntries(Object.entries(f).map(([k, x]) => [k, x.value.trim()]));
+  moi.dien_thoai = moi.dien_thoai.replace(/\D/g, '');
+  if (!/^0\d{9,10}$/.test(moi.dien_thoai)) { D.bao('Số điện thoại chưa đúng (VD 0989022432).', true); return; }
+  const cn = [...ds.children].map((t) => t._lay());
+  if (cn.some((c) => !c.ten || !c.ngan || !c.map)) { D.bao('Chi nhánh cần đủ tên, địa chỉ và địa chỉ bản đồ.', true); return; }
+  themViec({ loai: 'jfn', tep: 'nguon/cai-dat.json', fn: (o) => { Object.assign(o, moi); o.chi_nhanh = cn; } });
+}
+
+async function suaVideo() {
+  const ds = await docJson('nguon/video.json');
+  const bang = el('ol', { class: 'web-vd' });
+  const dong = (v) => {
+    const ten = el('input', { type: 'text', value: v.ten || '', placeholder: 'Tên video' }), url = el('input', { type: 'url', value: v.url || '', placeholder: 'Link YouTube / TikTok / Facebook' });
+    const li = el('li', {}, ten, url,
+      el('button', { type: 'button', class: 'ad-nut phu', title: 'Lên', onclick: () => li.previousElementSibling && li.previousElementSibling.before(li), text: '↑' }),
+      el('button', { type: 'button', class: 'ad-nut phu', title: 'Xuống', onclick: () => li.nextElementSibling && li.nextElementSibling.after(li), text: '↓' }),
+      el('button', { type: 'button', class: 'ad-nut phu', title: 'Xoá', onclick: () => li.remove(), text: '✕' }));
+    li._lay = () => ({ ...v, ten: ten.value.trim(), url: url.value.trim() });
+    return li;
+  };
+  ds.forEach((v) => bang.append(dong(v)));
+  const ok = await D.dv.hoi([el('h3', { text: 'Video cố định của web' }),
+    el('p', { class: 'ad-ghi', text: 'Danh sách video ở mục Video (trang chủ, Sản phẩm, Video). Video thêm nhanh ở tab "Video" của trang quản trị vẫn hiện thêm phía trên danh sách này.' }),
+    el('button', { type: 'button', class: 'ad-nut phu', onclick: () => bang.prepend(dong({})), text: '+ Thêm video (lên đầu)' }), bang],
+  [['Ghi lại', true], ['Huỷ', false, 'phu']]);
+  if (!ok) return;
+  const moi = [...bang.children].map((li) => li._lay()).filter((v) => v.url);
+  if (moi.some((v) => !/^https:\/\/(www\.)?(youtube\.com|youtu\.be|tiktok\.com|facebook\.com|fb\.watch)\//.test(v.url))) { D.bao('Có link không phải YouTube / TikTok / Facebook.', true); return; }
+  for (const v of moi) if (!v.bia || !/tiktok/.test(v.url)) delete v.bia;
+  themViec({ loai: 'jfn', tep: 'nguon/video.json', fn: (o) => { o.length = 0; o.push(...moi); } });
+}

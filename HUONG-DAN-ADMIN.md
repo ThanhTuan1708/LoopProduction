@@ -43,6 +43,7 @@ Mở `https://<tên miền>/admin/` → đăng nhập bằng email / mật khẩ
 
 | Mục | Làm được gì |
 |---|---|
+| **Sửa trang web** (mở sẵn) | Trang web thật hiện ngay trong trang quản trị. Chọn trang ở ô trên cùng (hoặc bấm "Xem" rồi bấm link để đi trang khác). **Bấm vào chữ** để sửa: Enter là xong, Shift+Enter xuống dòng, Esc huỷ; nút **B / I / Link** để in đậm, nghiêng, gắn đường dẫn. **Rê chuột lên một mục** (thẻ dịch vụ, gói giá, dòng trong danh sách, bước làm việc, đoạn bài viết…) để **＋ Thêm** (nhân bản mục đó, rồi sửa chữ) hoặc **✕ Xoá**. **Rê lên ảnh** để thay ảnh. Nút **Tiêu đề Google** (tiêu đề + mô tả hiện trên Google, Zalo, Facebook của trang đang xem), **Liên hệ & chi nhánh** (số điện thoại, Zalo, mạng xã hội, địa chỉ, bản đồ, dòng chân trang), **Video** (danh sách video cố định: thêm, xoá, đổi thứ tự). Chữ viền xanh là đã sửa chưa lưu; bấm **Lưu lên web** (một lần cho mọi thay đổi, ở mọi trang). |
 | **Yêu cầu đặt lịch** | Xem yêu cầu khách gửi (tên, số điện thoại, gói, chi nhánh, ghi chú), bấm số để gọi hoặc mở Zalo. **Duyệt** thì ngày đó hiện "Đã kín lịch" trên web; **Từ chối**; **Huỷ duyệt**; **Xoá**. |
 | **Lịch & ưu đãi** | Bấm một ngày trên lịch: bật / tắt "Đã kín lịch" (VD lịch nhận qua điện thoại), đặt ưu đãi riêng cho ngày đó. Ưu đãi ngày thường: chọn các thứ (mặc định thứ 2 – thứ 5) và nhập mức giảm giá, quà tặng; chữ này hiện ngay trên lịch của khách. |
 | **Video** | Dán link video TikTok / Facebook / YouTube để hiện ở mục Video của trang Sản phẩm; đổi thứ tự, xoá. |
@@ -75,9 +76,18 @@ Lưu ý:
 - Trang quản trị commit thẳng lên `main`: **trước khi sửa mã trên máy, chạy `git pull`**.
 - Xoá nhầm: ảnh vẫn còn trong lịch sử GitHub, lấy lại bằng `git revert <commit Admin: …>`.
 
+### Sửa trang web: chữ được ghi vào đâu
+
+Mỗi lần **Lưu lên web** là một commit `Admin: sửa nội dung web` vào repo, rồi GitHub dựng lại web (2–3 phút), như phần ảnh.
+- Chữ các khối (giới thiệu, dịch vụ, bảng giá, ảnh cưới, đặt lịch, liên hệ…): `website/nguon/*.html`. Mỗi đoạn chữ có mã `data-s="<tệp>-<số>"`, mỗi mục thêm / xoá được có `data-l` để trình sửa tìm lại đúng chỗ. **Đừng xoá các mã này** khi sửa tay.
+- Chữ banner, tiêu đề các khối tự dựng, tiêu đề + mô tả Google: `website/nguon/trang.json`.
+- Liên hệ, chi nhánh: `website/nguon/cai-dat.json`. Video cố định: `website/nguon/video.json`.
+- Bài viết: `website/nguon/bai-viet.json`. Tên, câu chuyện, địa điểm bộ ảnh cưới: `anh/chu-de/<mã>/chu-de.json`.
+- Một khối dùng ở nhiều trang (VD "Đặt lịch ngày cưới" ở cuối mọi trang): sửa một chỗ là đổi ở mọi trang.
+
 ## 4. Những phần vẫn sửa trong mã nguồn
 
-Bảng giá, chữ giới thiệu, địa chỉ chi nhánh, bài viết (`nguon/bai-viet.json`) vẫn nằm trong `website/xay.py` và `website/nguon/`. Sửa xong chạy `python website/xay.py` rồi push. Thêm nhanh một bộ ảnh từ thư mục tải về vẫn dùng được `website/lam_chu_de.py`.
+Menu, bố cục, màu, phông (`chung.css`), các nút do `xay.py` tự thêm (VD "Xem tất cả sản phẩm"), giá gói trong dữ liệu cho Google (`doanh_nghiep()` trong `xay.py`: đổi giá ở bảng giá thì sửa cả chỗ này). Sửa xong chạy `python website/xay.py` rồi push (nhớ `git pull` trước). Thêm nhanh một bộ ảnh từ thư mục tải về vẫn dùng được `website/lam_chu_de.py`.
 
 ## Chống spam (tuỳ chọn)
 

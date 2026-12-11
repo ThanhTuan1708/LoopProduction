@@ -5,8 +5,13 @@ Trang tĩnh NHIỀU TRANG (mỗi mục menu một trang, như haydaymedia.vn): `
 Thường chạy cùng máy chủ trang khách (`TRANG/may_chu.py` phục vụ trang này ở `/`, trang khách ở `/k/…`, `/c/…`).
 
 ## Sửa nội dung
-- KHÔNG sửa thẳng các `index.html` (bị ghi đè). Sửa khối trong `nguon/*.html` hoặc phần TRANG trong `xay.py`, rồi chạy `python xay.py`.
-- Đầu trang / menu / chân trang: `xay.py` (dau_trang, chan_trang). Chi nhánh (TP.HCM, Long An): `CHI_NHANH` đầu `xay.py`. CSS chung: `chung.css`. JS chung: `chung.js`.
+- KHÔNG sửa thẳng các `index.html` (bị ghi đè). Sửa khối trong `nguon/*.html`, dữ liệu trong `nguon/*.json` hoặc phần TRANG trong `xay.py`, rồi chạy `python xay.py`.
+- Admin sửa được hầu hết chữ ngay trên trang (tab "Sửa trang web" của `/admin/`, `admin-web.js`), nên **chạy `git pull` trước khi sửa trên máy**.
+  - `nguon/*.html`: `xay.py` (`gan_ma_nguon`) tự gắn `data-s="<tệp>-<số>"` cho mọi đoạn chữ và số cho `data-l` (mục thêm / xoá được: viết `data-l` không số
+    vào thẻ mới là đủ). Mã không bao giờ đổi; đừng xoá. Số điện thoại / mạng xã hội trong khối viết `{{DT}}`, `{{DT_DEP}}`, `{{ZALO}}`, `{{FACEBOOK}}`, `{{TIKTOK}}`.
+  - `nguon/trang.json`: tiêu đề + mô tả Google, banner từng trang (`trang`), tiêu đề các khối tự dựng (`chu`, `{so_bo}` = số bộ ảnh). `nguon/cai-dat.json`: điện thoại,
+    mạng xã hội, chi nhánh, dòng bản quyền. `nguon/video.json`: video cố định. Chữ từ JSON có `data-jh` / `data-j` (đoạn bài viết: `data-jl`).
+- Đầu trang / menu / chân trang: `xay.py` (dau_trang, chan_trang). CSS chung: `chung.css`. JS chung: `chung.js`.
 - Bản một-trang cũ đã cắt thành các khối trong `nguon/` (bia, gioi-thieu, chuyen, noi-bat, gallery, dich-vu, bang-gia, anh-cuoi, dat, lien-he, noi).
 
 - Bố cục theo nhịp haydaymedia.vn (thanh trên tên ở giữa, bìa tràn màn hình, giới thiệu 2 ảnh lệch, câu chuyện nền tối,

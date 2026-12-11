@@ -44,12 +44,26 @@ async function mo(tab) {
   X.$('ghKetNoi').hidden = !!ma;
   if (!ma) { khung('bo').replaceChildren(); khung('le').replaceChildren(); return; }
   if (!S) {
-    khung(tab).replaceChildren(el('p', { class: 'trong', text: 'Đang đọc ảnh từ GitHub…' }));
-    try { await taiLai(); } catch (e) { loiGh(e); khung(tab).replaceChildren(el('p', { class: 'trong', text: 'Không đọc được repo GitHub.' })); return; }
+    if (tab !== 'web') khung(tab).replaceChildren(el('p', { class: 'trong', text: 'Đang đọc ảnh từ GitHub…' }));
+    try { await taiLai(); } catch (e) { loiGh(e); if (tab !== 'web') khung(tab).replaceChildren(el('p', { class: 'trong', text: 'Không đọc được repo GitHub.' })); return; }
   }
   ve();
 }
-const ve = () => (tabMo === 'bo' ? veBo() : veLe());
+const ve = () => (tabMo === 'bo' ? veBo() : tabMo === 'le' ? veLe() : null);
+
+/* cho admin-web.js (tab "Sửa trang web"): dùng chung mã GitHub, hàm ghi, hộp thoại, thay ảnh lẻ */
+export const dv = {
+  async san() { await mo('web'); return !!(ma && S); },
+  ghiLen: (thongDiep, thay) => ghiLen(thongDiep, thay),
+  docChu: async (p) => { const t = await docChu(p, G.nhanh); if (t == null) throw new Error('Không thấy tệp ' + p + ' trên GitHub'); return t; },
+  hoi: (con, nut) => hoi(con, nut),
+  async thayAnhMa(maAnh, file) {
+    if (!S) await taiLai();
+    const a = LE.find((x) => x.ma === maAnh);
+    if (!a || !S.tep.has(a.tep)) throw new Error('Ảnh ' + maAnh + ' không nằm trong danh sách ảnh của trang (tab "Ảnh của trang").');
+    await thayAnh(a, file);
+  },
+};
 
 async function luuMa(ev) {
   ev.preventDefault();
@@ -81,6 +95,10 @@ const sangB64 = (blob) => new Promise((ok, loi) => { const f = new FileReader();
 const docBlob = async (sha) => new TextDecoder().decode(tuB64((await gh(`${R}/git/blobs/${sha}`)).content));
 async function docTep(p, ref) {              // JSON của một tệp ở commit ref (null nếu chưa có)
   try { return JSON.parse(await (await gh(`${R}/contents/${GOC}${p}?ref=${ref}`, { raw: true, headers: { Accept: 'application/vnd.github.raw+json' } })).text()); }
+  catch (e) { if (e.status === 404) return null; throw e; }
+}
+async function docChu(p, ref) {              // chữ của một tệp ở ref (null nếu chưa có)
+  try { return await (await gh(`${R}/contents/${GOC}${p}?ref=${ref}`, { raw: true, headers: { Accept: 'application/vnd.github.raw+json' } })).text(); }
   catch (e) { if (e.status === 404) return null; throw e; }
 }
 async function songSong(ds, n, f) {
@@ -123,7 +141,8 @@ async function commit(thongDiep, thay, tienDo) {
     const goc = (await gh(`${R}/git/commits/${dau}`)).tree.sha;
     const muc = [];
     for (const x of thay) {
-      if (x.sua) muc.push({ path: GOC + x.p, mode: '100644', type: 'blob', content: x.sua(await docTep(x.p, dau)) });
+      if (x.suaChu) muc.push({ path: GOC + x.p, mode: '100644', type: 'blob', content: x.suaChu(await docChu(x.p, dau)) });
+      else if (x.sua) muc.push({ path: GOC + x.p, mode: '100644', type: 'blob', content: x.sua(await docTep(x.p, dau)) });
       else muc.push({ path: GOC + x.p, mode: '100644', type: 'blob', sha: x.xoa ? null : x.sha });
     }
     const cay = await gh(`${R}/git/trees`, { method: 'POST', body: JSON.stringify({ base_tree: goc, tree: muc }) });
@@ -141,7 +160,7 @@ function loiGh(e) {
 }
 
 async function ghiLen(thongDiep, thay, sauKhi) {
-  if (dangLuu) return;
+  if (dangLuu) return false;
   dangLuu = true;
   khung(tabMo).querySelectorAll('button, input, textarea').forEach((b) => (b.disabled = true));
   try {
@@ -151,10 +170,12 @@ async function ghiLen(thongDiep, thay, sauKhi) {
     X.bao('Đã lưu. Web tự cập nhật sau khoảng 2–3 phút.');
     S = null; await taiLai();
     theoDoi(sha);
-  } catch (e) { trangThai(''); loiGh(e); }
+    return true;
+  } catch (e) { trangThai(''); loiGh(e); return false; }
   finally {
     dangLuu = false;
-    if (S) ve();
+    if (tabMo === 'web') khung('web').querySelectorAll('button, input, textarea, select').forEach((b) => (b.disabled = false));
+    else if (S) ve();
     else khung(tabMo).replaceChildren(el('p', { class: 'trong', text: 'Đã lưu nhưng chưa đọc lại được repo. Bấm lại tab này để tải lại.' }));
   }
 }

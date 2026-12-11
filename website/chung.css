@@ -532,3 +532,5 @@
   /* ngày thường có ưu đãi: nền vàng nhạt (chỉ nền, chữ vẫn đen) để khác hẳn ô "đã kín lịch" màu xám */
   .lich-ngay .uu { background: #FFF4D6; border-color: #E2C77A; } .cg-uu { background: #FFF4D6; border-color: #E2C77A !important; }
   .dl-uu { background: #FFF8E6; border-left-color: #E2C77A; }
+
+.bai-muc { display: contents; }
