@@ -2,6 +2,7 @@
    - Yêu cầu đặt lịch (yeu_cau): duyệt (ngày đó thành "đã kín lịch"), từ chối, xoá.
    - Lịch & ưu đãi (cong_khai/lich): bật / tắt ngày đã kín lịch, ưu đãi riêng từng ngày, ưu đãi ngày thường.
    - Video (cong_khai/video): thêm, xoá, đổi thứ tự video hiện ở trang Sản phẩm.
+   - Bộ ảnh cưới, Ảnh của trang: admin-anh.js (ghi ảnh vào repo GitHub).
    Mọi chữ khách gửi chỉ được gắn dạng text (không innerHTML) để tránh chèn mã. */
 const C = window.LOOP_FB || {};
 const $ = (id) => document.getElementById(id);
@@ -81,8 +82,20 @@ async function chay() {
   /* ---------- tab ---------- */
   document.querySelectorAll('.ad-tab button').forEach((b) => (b.onclick = () => {
     document.querySelectorAll('.ad-tab button').forEach((x) => x.classList.toggle('dang', x === b));
-    ['yc', 'lich', 'video'].forEach((t) => ($('tab-' + t).hidden = t !== b.dataset.tab));
+    ['yc', 'lich', 'video', 'bo', 'le'].forEach((t) => ($('tab-' + t).hidden = t !== b.dataset.tab));
+    const anh = b.dataset.tab === 'bo' || b.dataset.tab === 'le';
+    $('ghKhung').hidden = !anh;
+    if (anh) moAnh(b.dataset.tab);
   }));
+
+  /* ---------- ảnh (bộ ảnh cưới, ảnh của trang): admin-anh.js, chỉ tải khi mở tab ---------- */
+  let modAnh = null;
+  async function moAnh(tab) {
+    try {
+      if (!modAnh) modAnh = import('/admin-anh.js?v=' + ((window.LOOP_GH || {}).v || '')).then((m) => m.batDau({ db, F, bao, el, $, auth }));
+      (await modAnh).mo(tab);
+    } catch (e) { modAnh = null; bao('Không mở được mục ảnh: ' + e.message, true); }
+  }
 
   /* ---------- dữ liệu ---------- */
   let L = { da_dat: [], uu_dai: { giam: '', qua: '' }, ngay_thuong: [1, 2, 3, 4], rieng: {} };

@@ -69,7 +69,17 @@ Q_MAP = quote(DIA_CHI_MAP)
 # ---------- ĐẶT LỊCH (trang /dat-lich/, dat-lich.js) ----------
 # Firebase: dán cấu hình web app của dự án Firebase vào đây (xem HUONG-DAN-ADMIN.md). Để trống: lịch vẫn chạy,
 # chưa hiện ngày đã đặt, khách gửi yêu cầu qua Zalo.
-FIREBASE = {}
+FIREBASE = {
+    "apiKey": "AIzaSyCwEiwijRFdmGQIHlRtp7JWweXyV19rovE",
+    "authDomain": "loop-production-3de1b.firebaseapp.com",
+    "projectId": "loop-production-3de1b",
+    "storageBucket": "loop-production-3de1b.firebasestorage.app",
+    "messagingSenderId": "323004480077",
+    "appId": "1:323004480077:web:16895d79e70e941228ba04",
+}
+# Trang quản trị sửa ẢNH bằng cách ghi thẳng vào repo GitHub này (mỗi lần lưu là một commit; GitHub Actions chạy xay.py
+# rồi đưa web lên). Mã GitHub (token) admin dán một lần trong /admin/, lưu ở Firestore bi_mat/github.
+GITHUB = {"owner": "ThanhTuan1708", "repo": "LoopProduction", "nhanh": "main", "thu_muc": "website"}
 NGAY_THUONG = [1, 2, 3, 4]                 # thứ 2 – thứ 5 (0 = chủ nhật): ngày thường có ưu đãi giảm giá + quà tặng
 UU_DAI_MAC_DINH = {"giam": "Giảm 10%", "qua": ""}   # khi chưa có Firebase/admin: ô lịch ngày thường ghi "-10%" + hộp quà
 # Lịch mẫu: tự đánh dấu một số ngày "đã kín lịch" (chủ yếu thứ 7, chủ nhật) để lịch trông như thật khi chưa có dữ liệu.
@@ -136,6 +146,22 @@ def ban(tep):
 def doc(ten):
     with open(os.path.join(N, ten + ".html"), encoding="utf-8") as f:
         return f.read()
+
+
+# Ảnh lẻ trong anh/ (bìa, banner, logo, ảnh chia sẻ): admin thay ảnh nhưng giữ tên tệp, mà Cloudflare + trình duyệt giữ
+# ảnh 1 ngày -> thêm ?v=<mã nội dung tệp> để khách thấy ảnh mới ngay. Ảnh bộ ảnh cưới (anh/chu-de/) không cần: ảnh mới luôn có tên mới.
+ANH_LE_RE = re.compile(r'(/anh/[\w-]+\.(?:jpg|png))(?=["\'\s),])')
+_PHIEN_BAN = {}
+
+
+def phien_ban(p):
+    if p not in _PHIEN_BAN:
+        _PHIEN_BAN[p] = ban(p) if os.path.exists(os.path.join(GOC, p)) else ""
+    return _PHIEN_BAN[p]
+
+
+def phien_ban_anh(h):
+    return ANH_LE_RE.sub(lambda m: m.group(1) + ("?v=" + phien_ban(m.group(1)[1:]) if phien_ban(m.group(1)[1:]) else ""), h)
 
 
 # ---------- CHỦ ĐỀ ẢNH: màu ----------
@@ -219,6 +245,7 @@ def doc_chu_de(co_anh):
     ds = []
     if GIU_BO_MAU or not cac:
         ds.append({"id": "mau", "ten": "Bộ ảnh mẫu", "goc": "/anh/", "o": {m: m for m in co_anh},
+                   "v": {m: phien_ban("anh/%s.jpg" % m) for m in co_anh if phien_ban("anh/%s.jpg" % m)},
                    "tam": {m: TAM["anh/" + m][:2] for m in co_anh if "anh/" + m in TAM}})
     for cd in cac:
         ngang = [a[0] for a in cd["anh"] if a[1] >= a[2]] or [a[0] for a in cd["anh"]]
@@ -689,9 +716,35 @@ def video_fb_js():
   if(window.LOOP_VE_VIDEO)window.LOOP_VE_VIDEO();}).catch(function(){});</script>""" % json.dumps(url)
 
 
-def trang_admin():
+def anh_le(co_anh, dung, cac_trang):
+    """Danh sách ảnh lẻ trong anh/ cho mục "Ảnh của trang" của /admin/: tệp, có ảnh nhỏ (-nho) không, có phải vị trí
+    đổi theo chủ đề (co_anh.json) không, cỡ, và trang nào dùng."""
+    def ten_trang(ds):
+        ds = sorted(set(ds), key=cac_trang.index)
+        if len(ds) >= len(cac_trang) - 1:
+            return ["Mọi trang"]
+        ra, bo, bai = [], 0, 0
+        for s in ds:
+            if s.startswith(SP + "/"): bo += 1
+            elif s.startswith("bai-viet/"): bai += 1
+            else: ra.append(TEN_TRANG.get(s, s))
+        return ra + (["%d trang bộ ảnh" % bo] if bo else []) + (["%d bài viết" % bai] if bai else [])
+    ds = []
+    for p in sorted(glob.glob(os.path.join(GOC, "anh", "*.jpg")) + glob.glob(os.path.join(GOC, "anh", "*.png"))):
+        ten, duoi = os.path.splitext(os.path.basename(p))
+        if ten.endswith("-nho"):
+            continue
+        ds.append({"ma": ten, "tep": "anh/" + ten + duoi, "nho": os.path.exists(os.path.join(GOC, "anh", ten + "-nho.jpg")),
+                   "chu_de": ten in co_anh, "co": co_anh.get(ten), "dung": ten_trang(dung.get(ten, []))})
+    ds.sort(key=lambda a: (not a["chu_de"], a["tep"].endswith(".png"), list(co_anh).index(a["ma"]) if a["chu_de"] else 0, a["ma"]))
+    return ds
+
+
+def trang_admin(anh_le_ds=()):
     """/admin/: trang quản trị (không vào sitemap, Google không đưa vào kết quả)."""
     cfg = json.dumps(FIREBASE, ensure_ascii=False).replace("</", "<\\/")
+    gh = json.dumps(dict(GITHUB, v=ban("admin-anh.js")), ensure_ascii=False).replace("</", "<\\/")
+    le = json.dumps(list(anh_le_ds), ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
     return f"""<!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -730,7 +783,28 @@ def trang_admin():
   </section>
 
   <section id="bang" hidden>
-    <nav class="ad-tab"><button type="button" data-tab="yc" class="dang">Yêu cầu đặt lịch<b id="demYc"></b></button><button type="button" data-tab="lich">Lịch &amp; ưu đãi</button><button type="button" data-tab="video">Video</button></nav>
+    <nav class="ad-tab"><button type="button" data-tab="yc" class="dang">Yêu cầu đặt lịch<b id="demYc"></b></button><button type="button" data-tab="lich">Lịch &amp; ưu đãi</button><button type="button" data-tab="video">Video</button><button type="button" data-tab="bo">Bộ ảnh cưới</button><button type="button" data-tab="le">Ảnh của trang</button></nav>
+
+    <div id="ghKhung" hidden>
+      <div class="ad-khoi gh-ket-noi" id="ghKetNoi" hidden>
+        <h3>Kết nối GitHub (làm một lần)</h3>
+        <p>Ảnh của web nằm trong repo GitHub <b id="ghRepo"></b>. Trang quản trị cần một <b>mã GitHub</b> (fine-grained token) để ghi ảnh vào repo. Người sở hữu repo tạo mã như sau:</p>
+        <ol>
+          <li>Mở <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com/settings/personal-access-tokens/new</a> (đăng nhập GitHub chủ repo).</li>
+          <li><b>Token name</b>: <code>Loop admin</code> · <b>Expiration</b>: chọn 1 năm (hết hạn thì tạo mã mới, dán lại ở đây).</li>
+          <li><b>Repository access</b>: <i>Only select repositories</i> → chọn <b id="ghRepo2"></b>.</li>
+          <li><b>Permissions → Repository permissions</b>: <b>Contents</b> = <i>Read and write</i>; <b>Actions</b> = <i>Read-only</i> (để xem web đã cập nhật xong chưa).</li>
+          <li>Bấm <b>Generate token</b>, chép mã (bắt đầu bằng <code>github_pat_</code>) rồi dán vào ô dưới.</li>
+        </ol>
+        <form id="ghForm"><input name="ma" type="password" autocomplete="off" placeholder="github_pat_…" required><button class="ad-nut" type="submit">Lưu mã GitHub</button></form>
+        <p class="ad-ghi">Mã được lưu trong Firestore, chỉ tài khoản quản trị đọc được, để mọi máy của admin dùng chung. Mã chỉ có quyền với repo này.</p>
+      </div>
+      <p class="gh-tt" id="ghTrangThai" role="status"></p>
+    </div>
+
+    <div id="tab-bo" hidden><p class="trong">Đang tải…</p></div>
+    <div id="tab-le" hidden><p class="trong">Đang tải…</p></div>
+    <dialog class="ad-hop-thoai" id="adHopThoai"></dialog>
 
     <div id="tab-yc">
       <div class="ad-loc"><label>Hiện: <select id="locYc"><option value="cho">Chờ duyệt</option><option value="duyet">Đã duyệt</option><option value="tu_choi">Từ chối</option><option value="">Tất cả</option></select></label></div>
@@ -782,7 +856,7 @@ def trang_admin():
   </section>
   <p class="ad-bao" id="adBao" role="status"></p>
 </main>
-<script>window.LOOP_FB={cfg};</script>
+<script>window.LOOP_FB={cfg};window.LOOP_GH={gh};window.LOOP_ANH_LE={le};</script>
 <script type="module" src="/admin.js?v={ban("admin.js")}"></script>
 </body>
 </html>
@@ -1016,11 +1090,14 @@ def main():
             ngay_cu = dict(re.findall(r"<loc>([^<]+)</loc><lastmod>([^<]+)</lastmod>", f.read()))
     hom_nay = datetime.date.today().isoformat()
     ngay_sua, anh_sm = {}, {}
+    dung_anh = {}            # ảnh lẻ -> các trang dùng nó (cho mục "Ảnh của trang" trong /admin/)
     for slug, (tieu, mo_ta, than, *them) in TRANG.items():
         seo = dict(them[0]) if them else {}
         anh_sm[slug] = seo.pop("anh_sm", [])
         tep = os.path.join(slug, "index.html") if slug else "index.html"
-        moi = gan_tam(trang(slug, tieu, mo_ta, than, **seo))
+        moi = phien_ban_anh(gan_tam(trang(slug, tieu, mo_ta, than, **seo)))
+        for ma_anh in set(re.findall(r'data-(?:dt-)?o="([\w-]+?)(?:-nho)?"', moi)) | set(re.findall(r'/anh/([\w-]+?)(?:-nho)?\.(?:jpg|png)', moi)):
+            dung_anh.setdefault(ma_anh, []).append(slug)
         cu = None
         if os.path.exists(os.path.join(GOC, tep)):
             with open(os.path.join(GOC, tep), encoding="utf-8") as f:
@@ -1050,11 +1127,11 @@ def main():
 """ % tuyet("/san-pham/"))
 
     # trang 404 (Google không đưa vào kết quả tìm kiếm)
-    ghi(os.path.join("admin", "index.html"), trang_admin())
+    ghi(os.path.join("admin", "index.html"), trang_admin(anh_le(co_anh, dung_anh, list(TRANG))))
 
-    ghi("404.html", trang("404", "Không tìm thấy trang" + ten, "Trang bạn tìm không còn hoặc đã đổi địa chỉ.",
+    ghi("404.html", phien_ban_anh(trang("404", "Không tìm thấy trang" + ten, "Trang bạn tìm không còn hoặc đã đổi địa chỉ.",
         banner("Không tìm thấy trang", "Trang bạn tìm không còn hoặc đã đổi địa chỉ.", "377A0805", "404")
-        + nut("Về trang chủ", "/").replace('<div class="giua hien-dan">', '<div class="giua hien-dan" style="margin:60px 0">')))
+        + nut("Về trang chủ", "/").replace('<div class="giua hien-dan">', '<div class="giua hien-dan" style="margin:60px 0">'))))
 
     # robots.txt + sitemap.xml (sitemap cần tên miền đầy đủ)
     robots = "User-agent: *\nAllow: /\nDisallow: /nguon/\nDisallow: /xay.py\nDisallow: /lam_chu_de.py\n"

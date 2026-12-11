@@ -17,6 +17,14 @@ Thường chạy cùng máy chủ trang khách (`TRANG/may_chu.py` phục vụ t
 - Logo: `anh/logo-den.png`, `logo-trang.png`, `logo-bieu-tuong.png` (làm từ `E:\WEB\particularLoop.png`, nền trong suốt).
 - Form liên hệ: trang tĩnh nên KHÔNG lưu dữ liệu khách; bấm gửi = chép sẵn tin nhắn rồi mở Zalo 0989022432.
 
+## Sửa ảnh từ trang quản trị (admin-anh.js)
+- Tab **Bộ ảnh cưới** / **Ảnh của trang** của `/admin/` ghi thẳng vào repo GitHub (`GITHUB` đầu `xay.py`) bằng GitHub API:
+  mỗi lần lưu là một commit `Admin: …` lên `main`; `.github/workflows/pages.yml` chạy `xay.py` rồi đưa web lên. Mã GitHub ở Firestore `bi_mat/github`.
+  Hướng dẫn tạo mã: `HUONG-DAN-ADMIN.md`. Trước khi sửa mã trên máy: `git pull`.
+- Ảnh mới của bộ ảnh nhận số chưa dùng (`so_cuoi` trong `chu-de.json`). Ảnh lẻ (`anh/*.jpg|png`) thay cùng tên, nên `phien_ban_anh()` gắn `?v=<mã nội dung>`
+  vào mọi đường dẫn ảnh lẻ trong HTML, và chủ đề "mau" có `v` trong `chu-de.js` (Cloudflare giữ ảnh 1 ngày).
+- `anh_le()` trong `xay.py` liệt kê ảnh lẻ + trang dùng ảnh đó cho mục "Ảnh của trang" (`window.LOOP_ANH_LE`).
+
 ## Sản phẩm, đặt lịch, quản trị
 - **`/san-pham/`** (trước là `/album/`, trang cũ tự chuyển hướng): bộ ảnh cưới (mỗi chủ đề một thẻ), mục **Video**, mục **Content**
   nhúng kênh TikTok @loopproduction.vn + trang Facebook (chỉ tải khi khách cuộn tới). Video: admin thêm trong `/admin/`,

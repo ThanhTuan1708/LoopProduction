@@ -3,6 +3,7 @@ rules_version = '2';
 //   cong_khai/lich, cong_khai/video : ai cũng đọc được (lịch, ưu đãi, video), chỉ admin sửa
 //   yeu_cau/*                       : khách tạo được yêu cầu đặt lịch (dữ liệu được kiểm tra), chỉ admin đọc / sửa / xoá
 //   quan_tri/<uid>                  : danh sách admin, chỉ tạo trong Firebase Console
+//   bi_mat/github                   : mã GitHub của trang quản trị (sửa ảnh), chỉ admin đọc / sửa
 service cloud.firestore {
   match /databases/{database}/documents {
     function laAdmin() {
@@ -29,6 +30,11 @@ service cloud.firestore {
         && request.resource.data.trang_thai == 'cho'
         && request.resource.data.tao_luc is timestamp;
       allow read, update, delete: if laAdmin();
+    }
+
+    // bi_mat/github: mã GitHub để trang quản trị ghi ảnh vào repo, chỉ admin đọc / sửa
+    match /bi_mat/{id} {
+      allow read, write: if laAdmin();
     }
 
     match /quan_tri/{uid} {

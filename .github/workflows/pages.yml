@@ -1,4 +1,4 @@
-# Đưa thư mục website/ lên GitHub Pages mỗi khi push lên nhánh main.
+# Dựng (python xay.py) rồi đưa thư mục website/ lên GitHub Pages mỗi khi push lên nhánh main.
 # Bật một lần: GitHub > Settings > Pages > Source: "GitHub Actions".
 name: Dua web len GitHub Pages
 
@@ -24,6 +24,11 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
+
+      # Dựng lại các trang từ nguồn: trang quản trị (/admin/) thêm / xoá / thay ảnh bằng commit thẳng vào repo
+      # (chỉ ảnh + chu-de.json, không có HTML), nên mỗi lần đưa web lên đều chạy xay.py.
+      - name: Dung web (python xay.py)
+        run: python3 website/xay.py
 
       - name: Chuan bi tep (bo nguon/, xay.py, lam_chu_de.py)
         run: |

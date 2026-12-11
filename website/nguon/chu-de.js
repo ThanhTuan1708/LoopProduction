@@ -37,11 +37,11 @@
   /* ảnh: vị trí "377A0805" -> ảnh lớn, "377A0805-nho" -> ảnh nhỏ của ảnh chủ đề gán cho vị trí đó */
   var duong = function (o) {
     var nho = /-nho$/.test(o), ma = nho ? o.slice(0, -4) : o, t = cd.o[ma];
-    return t ? cd.goc + t + (nho ? '-nho' : '') + '.jpg' : '/anh/' + o + '.jpg';
-  };
+    return t ? cd.goc + t + (nho ? '-nho' : '') + '.jpg' + (cd.v && cd.v[t] ? '?v=' + cd.v[t] : '') : '/anh/' + o + '.jpg';
+  };   // cd.v: mã phiên bản ảnh mẫu (admin thay ảnh cùng tên -> đường dẫn đổi, bộ nhớ đệm không giữ ảnh cũ)
   /* tâm ảnh (vùng khuôn mặt, do tam_anh.py tìm): ảnh cắt kiểu cover vẫn giữ được mặt người */
   var datTam = function (im, u) {
-    var t = cd.tam && cd.tam[String(u).split('/').pop().replace(/(-nho)?\.jpg$/, '')];
+    var t = cd.tam && cd.tam[String(u).split('?')[0].split('/').pop().replace(/(-nho)?\.jpg$/, '')];
     im.style.objectPosition = t ? t[0] + '% ' + t[1] + '%' : '';
   };
   window.LOOP_TAM = datTam;

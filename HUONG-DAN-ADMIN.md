@@ -47,11 +47,37 @@ Mở `https://<tên miền>/admin/` → đăng nhập bằng email / mật khẩ
 | **Lịch & ưu đãi** | Bấm một ngày trên lịch: bật / tắt "Đã kín lịch" (VD lịch nhận qua điện thoại), đặt ưu đãi riêng cho ngày đó. Ưu đãi ngày thường: chọn các thứ (mặc định thứ 2 – thứ 5) và nhập mức giảm giá, quà tặng; chữ này hiện ngay trên lịch của khách. |
 | **Video** | Dán link video TikTok / Facebook / YouTube để hiện ở mục Video của trang Sản phẩm; đổi thứ tự, xoá. |
 
+| **Bộ ảnh cưới** | Tạo bộ ảnh mới; sửa tên, ngày, địa điểm, câu chuyện; thêm ảnh (kéo thả hoặc chọn từ máy), xoá ảnh, kéo thả đổi thứ tự, ★ chọn ảnh bìa (ảnh ngang), ◎ chọn tâm ảnh (chỗ giữ lại khi web cắt ảnh, thường là khuôn mặt); xoá cả bộ. |
+| **Ảnh của trang** | Thay ảnh bìa, banner, ảnh các mục, ảnh chia sẻ Zalo / Facebook, logo. Ảnh JPG được cắt đúng tỉ lệ ảnh cũ (bấm vào ảnh để chọn vùng giữ lại) nên không vỡ bố cục; chọn tâm ảnh. |
+
 Quên mật khẩu: bấm **Quên mật khẩu** ở trang đăng nhập, Firebase gửi thư đặt lại.
+
+### Ảnh: cách hoạt động và kết nối GitHub (làm một lần)
+
+Ảnh không lưu trên Firebase (Firebase Storage cần gói trả phí) mà nằm ngay trong repo GitHub (`website/anh/`). Khi bấm **Lưu**, trang quản trị:
+1. thu nhỏ ảnh ngay trên máy (ảnh lớn cạnh dài 2000px, ảnh nhỏ 900px, như `lam_chu_de.py`);
+2. ghi ảnh + `chu-de.json` / `co_anh.json` / `nguon/tam-anh.json` vào repo thành **một commit** trên nhánh `main` (tên commit bắt đầu bằng `Admin:`);
+3. GitHub Actions (`.github/workflows/pages.yml`) chạy `xay.py` rồi đưa web lên, khoảng 2–3 phút. Trang quản trị báo khi web cập nhật xong.
+
+Để ghi được vào repo, trang quản trị cần một **mã GitHub** (fine-grained token). Chủ repo (`ThanhTuan1708`) tạo một lần:
+1. Mở <https://github.com/settings/personal-access-tokens/new>.
+2. **Token name**: `Loop admin`; **Expiration**: 1 năm.
+3. **Repository access**: *Only select repositories* → `ThanhTuan1708/LoopProduction`.
+4. **Permissions → Repository permissions**: **Contents** = *Read and write*; **Actions** = *Read-only*.
+5. **Generate token**, chép mã `github_pat_…`, mở `/admin/` → tab **Bộ ảnh cưới** → dán vào ô **Kết nối GitHub**.
+
+Mã lưu ở Firestore `bi_mat/github` (luật ở `firestore.rules`: chỉ admin đọc được), nên mọi máy của admin dùng chung. Mã hết hạn thì trang quản trị tự hiện lại ô dán mã.
+
+Lưu ý:
+- Ảnh bìa, banner các trang là **vị trí đổi theo chủ đề**: mỗi lượt khách vào, web lấy ảnh từ một bộ ảnh cưới ngẫu nhiên. Ảnh trong mục "Ảnh của trang" là "Bộ ảnh mẫu", chỉ là một trong các chủ đề (xem thử: thêm `?chu-de=mau` vào đường dẫn web).
+- Ảnh lẻ thay cùng tên tệp, nên `xay.py` gắn `?v=<mã nội dung>` vào đường dẫn ảnh: Cloudflare (giữ ảnh 1 ngày) không hiện ảnh cũ.
+- Ảnh iPhone dạng HEIC: chuyển sang JPG trước khi tải lên.
+- Trang quản trị commit thẳng lên `main`: **trước khi sửa mã trên máy, chạy `git pull`**.
+- Xoá nhầm: ảnh vẫn còn trong lịch sử GitHub, lấy lại bằng `git revert <commit Admin: …>`.
 
 ## 4. Những phần vẫn sửa trong mã nguồn
 
-Bộ ảnh cưới (thêm bằng `website/lam_chu_de.py`), bảng giá, chữ giới thiệu, địa chỉ chi nhánh vẫn nằm trong `website/xay.py` và `website/nguon/`. Sửa xong chạy `python website/xay.py` rồi push. Ảnh không đưa lên Firebase vì Firebase Storage cần gói trả phí.
+Bảng giá, chữ giới thiệu, địa chỉ chi nhánh, bài viết (`nguon/bai-viet.json`) vẫn nằm trong `website/xay.py` và `website/nguon/`. Sửa xong chạy `python website/xay.py` rồi push. Thêm nhanh một bộ ảnh từ thư mục tải về vẫn dùng được `website/lam_chu_de.py`.
 
 ## Chống spam (tuỳ chọn)
 
