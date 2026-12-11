@@ -10,7 +10,7 @@ Thường chạy cùng máy chủ trang khách (`TRANG/may_chu.py` phục vụ t
   - `nguon/*.html`: `xay.py` (`gan_ma_nguon`) tự gắn `data-s="<tệp>-<số>"` cho mọi đoạn chữ và số cho `data-l` (mục thêm / xoá được: viết `data-l` không số
     vào thẻ mới là đủ). Mã không bao giờ đổi; đừng xoá. Số điện thoại / mạng xã hội trong khối viết `{{DT}}`, `{{DT_DEP}}`, `{{ZALO}}`, `{{FACEBOOK}}`, `{{TIKTOK}}`.
   - `nguon/trang.json`: tiêu đề + mô tả Google, banner từng trang (`trang`), tiêu đề các khối tự dựng (`chu`, `{so_bo}` = số bộ ảnh). `nguon/cai-dat.json`: điện thoại,
-    mạng xã hội, chi nhánh, dòng bản quyền. `nguon/video.json`: video cố định. Chữ từ JSON có `data-jh` / `data-j` (đoạn bài viết: `data-jl`).
+    mạng xã hội, chi nhánh, dòng bản quyền. `nguon/video.json`: video cố định. `nguon/thu-tu-bo-anh.json`: thứ tự hiện các bộ ảnh cưới (`thu_tu_hien()`; `[]` = mới nhất trước). Chữ từ JSON có `data-jh` / `data-j` (đoạn bài viết: `data-jl`).
 - Đầu trang / menu / chân trang: `xay.py` (dau_trang, chan_trang). CSS chung: `chung.css`. JS chung: `chung.js`.
 - Bản một-trang cũ đã cắt thành các khối trong `nguon/` (bia, gioi-thieu, chuyen, noi-bat, gallery, dich-vu, bang-gia, anh-cuoi, dat, lien-he, noi).
 

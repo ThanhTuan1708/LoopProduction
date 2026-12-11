@@ -118,3 +118,9 @@ body.ad-rong .ad { max-width: none; }
 .web-vd { padding-left: 22px; max-height: 50vh; overflow: auto; }
 .web-vd li { display: grid; grid-template-columns: 1fr 1.4fr auto auto auto; gap: 6px; margin: 6px 0; align-items: center; }
 .web-vd input { min-width: 0; padding: 8px; border: 1px solid var(--vien); font: inherit; }
+.bo-o-the { display: flex; flex-direction: column; }
+.bo-o-the.dang-keo { opacity: .4; }
+.bo-xep { display: flex; gap: 4px; margin-top: 4px; }
+.bo-xep button { flex: 1; padding: 6px; border: 1px solid var(--vien); background: #fff; font: inherit; font-size: 13px; cursor: pointer; }
+.bo-xep button:disabled { opacity: .35; cursor: default; }
+.bo-xep-luu { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: 10px; margin: 0 0 14px; padding: 10px 14px; background: #FFF4D6; border: 1px solid #E8C66A; }

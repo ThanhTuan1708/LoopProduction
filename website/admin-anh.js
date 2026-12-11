@@ -14,7 +14,7 @@ const API = 'https://api.github.com';
 const GOC = (G.thu_muc || 'website') + '/';
 const R = '/repos/' + G.owner + '/' + G.repo;
 const CO_LON = 2000, CO_NHO = 900, NEN_TOI_DA = 60, IT_NHAT = 4;
-const TAM_TEP = 'nguon/tam-anh.json', CO_ANH_TEP = 'anh/co_anh.json';
+const TAM_TEP = 'nguon/tam-anh.json', CO_ANH_TEP = 'anh/co_anh.json', THU_TU_TEP = 'nguon/thu-tu-bo-anh.json';
 
 let X;                 // từ admin.js: db, F, bao, el, $, auth
 let el;
@@ -22,6 +22,7 @@ let ma = '';           // mã GitHub
 let S = null;          // repo: { sha, tep: Map(đường dẫn trong website/ -> sha), coAnh, tam, bo: [chu-de.json] }
 let E = null;          // bộ ảnh đang sửa
 let tabMo = 'bo', napDo = null, dangLuu = false, keo = null;
+let xepBo = null;      // thứ tự bộ ảnh đang xếp (chưa lưu): [mã]
 
 export async function batDau(ctx) {
   X = ctx; el = ctx.el;
@@ -63,7 +64,130 @@ export const dv = {
     if (!a || !S.tep.has(a.tep)) throw new Error('Ảnh ' + maAnh + ' không nằm trong danh sách ảnh của trang (tab "Ảnh của trang").');
     await thayAnh(a, file);
   },
+  async tamAnhMa(maAnh) {
+    if (!S) await taiLai();
+    const a = LE.find((x) => x.ma === maAnh);
+    if (!a || !S.tep.has(a.tep) || a.tep.endsWith('.png')) throw new Error('Ảnh này không chọn tâm được.');
+    const xem = a.nho ? `anh/${a.ma}-nho.jpg` : a.tep;
+    await suaTamLe(a, raw(xem), tamCu('anh/' + a.ma));
+  },
+  suaAnhBo,
+  suaVideoBo,
+  laVideo,
 };
+
+function laVideo(url) {
+  if (/^\/anh\/chu-de\/[\w-]+\/phim-\d+\.(mp4|webm)$/.test(url)) return true;   // video đã tải lên từ trang sửa
+  return /^https:\/\/\S+$/.test(url) && (/(youtu\.be\/|youtube\.com\/(watch\?|shorts\/|embed\/|live\/))/.test(url) || /(facebook\.com|fb\.watch)\//.test(url)
+    || /tiktok\.com\/.*\/video\/\d+/.test(url) || /\.(mp4|webm)(\?|$)/i.test(url));
+}
+
+/* phim cưới của một bộ ảnh (trường "video" trong chu-de.json), từ trang sửa web.
+   viec = { file } : tải tệp video lên (anh/chu-de/<bộ>/phim-N.mp4, tên mới mỗi lần để khách không xem bản cũ trong bộ nhớ đệm)
+        | { xoa: true } : bỏ video.  -> đường dẫn video mới | null (đã xoá) | undefined (huỷ) */
+const VIDEO_TOI_DA = 70 * 1024 * 1024, VIDEO_NANG = 40 * 1024 * 1024;
+async function suaVideoBo(boId, viec) {
+  if (E && E.doi) throw new Error('Đang sửa dở một bộ ảnh ở tab "Bộ ảnh cưới": lưu hoặc huỷ ở đó trước.');
+  if (!S) await taiLai();
+  const cd = S.bo.find((b) => b.id === boId);
+  if (!cd) throw new Error('Không thấy bộ ảnh "' + boId + '" trên GitHub (bộ ảnh mới tạo cần chờ web cập nhật).');
+  const thu = `anh/chu-de/${boId}/`;
+  const cu = (cd.video || '').startsWith('/' + thu) ? cd.video.slice(1) : null;      // tệp video cũ trong repo (để xoá)
+  const ten = cd.ten || cd.id, thay = [];
+  let link;
+  if (viec.xoa) {
+    const ok = await hoi([el('h3', { text: 'Xoá phim cưới · ' + ten }), el('p', { class: 'ad-ghi', text: 'Bỏ video khỏi trang bộ ảnh này?' })],
+      [['Xoá video', true, 'xoa'], ['Huỷ', false, 'phu']]);
+    if (!ok) return undefined;
+    link = '';
+  } else {
+    const f = viec.file;
+    if (!/\.(mp4|webm)$/i.test(f.name) && !/^video\/(mp4|webm)$/.test(f.type)) throw new Error('Chọn tệp video .mp4 (hoặc .webm). Tệp .mov từ iPhone cần xuất lại sang .mp4.');
+    if (f.size > VIDEO_TOI_DA) throw new Error(`Video nặng ${(f.size / 1048576).toFixed(0)} MB, quá giới hạn 70 MB của GitHub. Hãy nén video nhỏ lại (VD: xuất 1080p, khoảng 4–6 Mbps) rồi tải lên lại.`);
+    const url = URL.createObjectURL(f);
+    try {
+      const ok = await hoi([el('h3', { text: 'Phim cưới · ' + ten }),
+        el('video', { src: url, controls: true, playsinline: true, style: 'display:block;width:100%;max-height:52vh;background:#000' }),
+        el('p', { class: 'ad-ghi', text: `${f.name} · ${(f.size / 1048576).toFixed(1)} MB. Video hiện ở mục "Phim cưới" trên trang bộ ảnh, ảnh bìa là ảnh bìa của bộ, khách bấm mới tải video.` }),
+        f.size > VIDEO_NANG ? el('p', { class: 'bo-canh', text: 'Video khá nặng: khách dùng 4G sẽ chờ lâu. Nên nén còn dưới 40 MB nếu được.' }) : null],
+        [['Lưu lên web', true], ['Huỷ', false, 'phu']]);
+      if (!ok) return undefined;
+    } finally { URL.revokeObjectURL(url); }
+    const duoi = /\.webm$/i.test(f.name) || f.type === 'video/webm' ? 'webm' : 'mp4';
+    let n = 1;
+    while ([...S.tep.keys()].some((k) => k.startsWith(thu + 'phim-' + n + '.'))) n++;
+    const p = `${thu}phim-${n}.${duoi}`;
+    thay.push({ p, blob: f });
+    link = '/' + p;
+  }
+  if (cu && cu !== link.slice(1) && S.tep.has(cu)) thay.push({ p: cu, xoa: true });
+  thay.push({ p: thu + 'chu-de.json', suaChu: (txt) => {
+    const goc = JSON.parse(txt), json = {};
+    for (const k of Object.keys(goc)) {
+      if (k === 'video') continue;
+      if (['chinh', 'nhan', 'anh', 'sac', 'so_cuoi'].includes(k) && link && !('video' in json)) json.video = link;
+      json[k] = goc[k];
+    }
+    if (link && !('video' in json)) json.video = link;
+    return JSON.stringify(json, null, 1);
+  } });
+  const ok = await ghiLen(`Admin: ${link ? 'đổi' : 'xoá'} phim cưới bộ ảnh "${ten}"`, thay);
+  if (!ok) return undefined;
+  cd.video = link || undefined;
+  return link || null;
+}
+
+/* sửa ảnh của một bộ ảnh cưới ngay từ trang web (admin-web.js): viec = { loai: 'thay' | 'xoa' | 'them' | 'bia' | 'tam', ten (số ảnh), file / files }
+   -> true nếu đã lưu. Dùng lại luuBo (cùng kiểm tra, cùng cách đánh số ảnh mới). */
+async function suaAnhBo(boId, viec) {
+  if (E && E.doi) throw new Error('Đang sửa dở một bộ ảnh ở tab "Bộ ảnh cưới": lưu hoặc huỷ ở đó trước.');
+  if (!S) await taiLai();
+  const cd = S.bo.find((b) => b.id === boId);
+  if (!cd) throw new Error('Không thấy bộ ảnh "' + boId + '" trên GitHub (bộ ảnh mới tạo cần chờ web cập nhật).');
+  moSuaNgam(cd);
+  const i = E.anh.findIndex((a) => a.ten === viec.ten);
+  if (viec.loai !== 'them' && i < 0) { E = null; throw new Error('Ảnh này không còn trong bộ ảnh (có thể vừa được sửa).'); }
+  const tieu = (t) => el('h3', { text: t + ' · ' + (cd.ten || cd.id) });
+  try {
+    if (viec.loai === 'thay') {
+      const kq = await xuLyAnhBo(viec.file);
+      const cu = E.anh[i];
+      const ok = await hoi([tieu('Thay ảnh ' + cu.ten),
+        el('p', { class: 'ad-ghi', text: `Ảnh mới ${kq.w}×${kq.h} thay vào đúng vị trí ảnh cũ (${cu.w}×${cu.h}). Ảnh mới nhận số mới để khách không thấy ảnh cũ do bộ nhớ đệm.` }),
+        i === Math.max(0, E.anh.findIndex((a) => a.w >= a.h)) && kq.w < kq.h ? el('p', { class: 'bo-canh', text: 'Ảnh cũ đang là ảnh bìa; ảnh mới là ảnh dọc nên ảnh ngang kế tiếp sẽ thành ảnh bìa.' }) : null,
+        el('div', { class: 'le-xem' }, el('img', { src: kq.url, alt: '' }))], [['Lưu lên web', true], ['Huỷ', false, 'phu']]);
+      if (!ok) { URL.revokeObjectURL(kq.url); return false; }
+      E.xoa.push(cu.ten);
+      E.anh[i] = { ten: null, w: kq.w, h: kq.h, moi: kq };
+    } else if (viec.loai === 'xoa') {
+      const ok = await hoi([tieu('Xoá ảnh ' + viec.ten), el('p', { class: 'ad-ghi', text: 'Xoá ảnh này khỏi bộ ảnh? (Ảnh vẫn còn trong lịch sử GitHub nếu cần lấy lại.)' })],
+        [['Xoá ảnh', true, 'xoa'], ['Huỷ', false, 'phu']]);
+      if (!ok) return false;
+      E.xoa.push(E.anh[i].ten); E.anh.splice(i, 1);
+    } else if (viec.loai === 'them') {
+      const files = viec.files.filter((f) => /^image\//.test(f.type) || /\.(jpe?g|png|webp)$/i.test(f.name));
+      if (!files.length) return false;
+      const moi = [];
+      for (let k = 0; k < files.length; k++) { trangThai('Đang thu nhỏ ảnh ' + (k + 1) + '/' + files.length + '…'); const kq = await xuLyAnhBo(files[k]); moi.push({ ten: null, w: kq.w, h: kq.h, moi: kq }); }
+      trangThai('');
+      const ok = await hoi([tieu('Thêm ' + moi.length + ' ảnh'), el('p', { class: 'ad-ghi', text: i >= 0 ? 'Ảnh mới được chèn ngay sau ảnh ' + viec.ten + '.' : 'Ảnh mới được thêm vào cuối bộ.' }),
+        el('div', { class: 'bo-o' }, moi.map((a) => el('div', { class: 'bo-tam' }, el('img', { src: a.moi.url, alt: '' }))))], [['Lưu lên web', true], ['Huỷ', false, 'phu']]);
+      if (!ok) { moi.forEach((a) => URL.revokeObjectURL(a.moi.url)); return false; }
+      E.anh.splice(i >= 0 ? i + 1 : E.anh.length, 0, ...moi);
+    } else if (viec.loai === 'bia') {
+      const a = E.anh[i];
+      if (a.w < a.h) throw new Error('Ảnh bìa phải là ảnh ngang.');
+      E.anh.splice(i, 1); E.anh.unshift(a);
+    } else if (viec.loai === 'tam') {
+      const a = E.anh[i];
+      const v = await chonTam(raw(`anh/chu-de/${boId}/${a.ten}-nho.jpg`), tamCu(`anh/chu-de/${boId}/${a.ten}`));
+      if (v === undefined) return false;
+      a.tam = v;
+    }
+    E.doi = true;
+    return !!(await luuBo());
+  } finally { if (E) { E.anh.forEach((a) => a.moi && URL.revokeObjectURL(a.moi.url)); E = null; } }
+}
 
 async function luuMa(ev) {
   ev.preventDefault();
@@ -114,13 +238,13 @@ async function napKho() {
   for (const x of cay.tree) {
     if (x.type !== 'blob' || !x.path.startsWith(GOC)) continue;
     const p = x.path.slice(GOC.length);
-    if (p.startsWith('anh/') || p === TAM_TEP) tep.set(p, x.sha);
+    if (p.startsWith('anh/') || p === TAM_TEP || p === THU_TU_TEP) tep.set(p, x.sha);
   }
   const json = (p) => (tep.has(p) ? docBlob(tep.get(p)).then(JSON.parse) : Promise.resolve(null));
   const cacBo = [...tep.keys()].filter((p) => /^anh\/chu-de\/[\w-]+\/chu-de\.json$/.test(p));
-  const [coAnh, tam, ...bo] = await Promise.all([json(CO_ANH_TEP), json(TAM_TEP), ...cacBo.map(json)]);
+  const [coAnh, tam, thuTu, ...bo] = await Promise.all([json(CO_ANH_TEP), json(TAM_TEP), json(THU_TU_TEP), ...cacBo.map(json)]);
   bo.sort((a, b) => ngaySo(b) - ngaySo(a));
-  return { sha, tep, coAnh: coAnh || {}, tam: tam || {}, bo };
+  return { sha, tep, coAnh: coAnh || {}, tam: tam || {}, thuTu: Array.isArray(thuTu) ? thuTu : [], bo };
 }
 async function taiLai() {
   if (!napDo) napDo = napKho().finally(() => (napDo = null));
@@ -164,7 +288,7 @@ async function ghiLen(thongDiep, thay, sauKhi) {
   dangLuu = true;
   khung(tabMo).querySelectorAll('button, input, textarea').forEach((b) => (b.disabled = true));
   try {
-    const sha = await commit(thongDiep, thay, (i, n) => trangThai(`Đang tải ảnh lên GitHub ${i}/${n}…`));
+    const sha = await commit(thongDiep, thay, (i, n) => trangThai(`Đang tải tệp lên GitHub ${i}/${n}…`));
     if (sauKhi) sauKhi();
     trangThai('Đã lưu vào GitHub. Đang chờ dựng lại web…');
     X.bao('Đã lưu. Web tự cập nhật sau khoảng 2–3 phút.');
@@ -339,25 +463,53 @@ const homNay = () => { const d = new Date(); return d.getDate() + '/' + (d.getMo
 const taoMa = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[đĐ]/g, 'd').toLowerCase()
   .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 50).replace(/-+$/, '');
 
-function veBo() {
-  if (E) { veSua(); return; }
-  khung('bo').replaceChildren(
-    el('div', { class: 'bo-dau' },
-      el('p', { class: 'ad-ghi', text: 'Mỗi bộ ảnh là một trang trong mục Sản phẩm, đồng thời là một "chủ đề" của web: mỗi lượt khách vào, ảnh bìa và banner các trang lấy từ một bộ ảnh ngẫu nhiên, màu web đổi theo bộ đó. Bấm một bộ để sửa.' }),
-      el('button', { type: 'button', class: 'ad-nut', onclick: () => moSua(null), text: '+ Tạo bộ ảnh mới' })),
-    S.bo.length ? el('div', { class: 'bo-luoi' }, S.bo.map((cd) => {
-      const b = biaCua(cd.anh || []);
-      return el('button', { type: 'button', class: 'bo-the', onclick: () => moSua(cd) },
-        el('div', { class: 'bo-anh' }, b ? hinh(`anh/chu-de/${cd.id}/${b[0]}-nho.jpg`) : null),
-        el('b', { text: cd.ten || cd.id }), el('span', { text: (cd.anh || []).length + ' ảnh' + (cd.ngay ? ' · ' + cd.ngay : '') }));
-    })) : el('p', { class: 'trong', text: 'Chưa có bộ ảnh nào.' }));
+/* thứ tự hiện trên web (như thu_tu_hien() của xay.py): bộ có trong thu-tu-bo-anh.json trước, còn lại mới nhất trước */
+function thuTuBo(xep) {
+  const vt = new Map(xep.map((m, i) => [m, i]));
+  return [...S.bo].sort((a, b) => (vt.has(a.id) ? vt.get(a.id) : 1e6 + S.bo.indexOf(a)) - (vt.has(b.id) ? vt.get(b.id) : 1e6 + S.bo.indexOf(b)));
 }
 
+function veBo() {
+  if (E) { veSua(); return; }
+  const ds = thuTuBo(xepBo || S.thuTu);
+  const doiCho = (i, j) => { const ma = ds.map((c) => c.id); const [x] = ma.splice(i, 1); ma.splice(j, 0, x); xepBo = ma; veBo(); };
+  const luuXep = (ma, chu) => ghiLen(chu, [{ p: THU_TU_TEP, suaChu: () => JSON.stringify(ma, null, 1) + '\n' }], () => { xepBo = null; });
+  khung('bo').replaceChildren(...[
+    el('div', { class: 'bo-dau' },
+      el('p', { class: 'ad-ghi', text: 'Mỗi bộ ảnh là một trang trong mục Sản phẩm, đồng thời là một "chủ đề" của web: mỗi lượt khách vào, ảnh bìa và banner các trang lấy từ một bộ ảnh ngẫu nhiên, màu web đổi theo bộ đó. Bấm một bộ để sửa. Thứ tự dưới đây là thứ tự hiện trên web: kéo thả hoặc dùng ◀ ▶ để đổi.' }),
+      el('button', { type: 'button', class: 'ad-nut', onclick: () => moSua(null), text: '+ Tạo bộ ảnh mới' })),
+    xepBo ? el('div', { class: 'bo-xep-luu' }, el('b', { text: 'Thứ tự mới chưa lưu.' }),
+      el('button', { type: 'button', class: 'ad-nut', onclick: () => luuXep(xepBo, 'Admin: đổi thứ tự bộ ảnh cưới'), text: 'Lưu thứ tự lên web' }),
+      el('button', { type: 'button', class: 'ad-nut phu', onclick: () => { xepBo = null; veBo(); }, text: 'Huỷ' })) : null,
+    !xepBo && S.thuTu.length ? el('p', { class: 'ad-ghi' }, 'Đang dùng thứ tự tự xếp. ',
+      el('button', { type: 'button', class: 'ad-lien', onclick: () => luuXep([], 'Admin: xếp bộ ảnh cưới theo ngày'), text: 'Xếp lại theo ngày (mới nhất trước)' })) : null,
+    ds.length ? el('div', { class: 'bo-luoi' }, ds.map((cd, i) => {
+      const b = biaCua(cd.anh || []);
+      const o = el('div', { class: 'bo-o-the', draggable: 'true',
+        ondragstart: (ev) => { keo = i; ev.dataTransfer.effectAllowed = 'move'; o.classList.add('dang-keo'); },
+        ondragend: () => { keo = null; o.classList.remove('dang-keo'); },
+        ondragover: (ev) => { if (keo != null) ev.preventDefault(); },
+        ondrop: (ev) => { if (keo != null && keo !== i) { ev.preventDefault(); const k = keo; keo = null; doiCho(k, i); } } },
+      el('button', { type: 'button', class: 'bo-the', onclick: () => moSua(cd) },
+        el('div', { class: 'bo-anh' }, b ? hinh(`anh/chu-de/${cd.id}/${b[0]}-nho.jpg`) : null),
+        el('b', { text: (i + 1) + '. ' + (cd.ten || cd.id) }), el('span', { text: (cd.anh || []).length + ' ảnh' + (cd.ngay ? ' · ' + cd.ngay : '') })),
+      el('div', { class: 'bo-xep' },
+        el('button', { type: 'button', title: 'Lên trước', 'aria-label': 'Lên trước', disabled: i === 0, onclick: () => doiCho(i, i - 1), text: '◀' }),
+        el('button', { type: 'button', title: 'Lên đầu', 'aria-label': 'Lên đầu', disabled: i === 0, onclick: () => doiCho(i, 0), text: '⇤ Đầu' }),
+        el('button', { type: 'button', title: 'Ra sau', 'aria-label': 'Ra sau', disabled: i === ds.length - 1, onclick: () => doiCho(i, i + 1), text: '▶' })));
+      return o;
+    })) : el('p', { class: 'trong', text: 'Chưa có bộ ảnh nào.' })].filter(Boolean));
+}
+
+function moSuaNgam(cd) {
+  E = { moi: false, goc: cd, id: cd.id, ten: cd.ten || '', ngay: cd.ngay || '', dia_diem: cd.dia_diem || '', nguon: cd.nguon || '', video: cd.video || '',
+    loi: cd.loi || '', bai: cd.bai || '', anh: (cd.anh || []).map(([ten, w, h]) => ({ ten, w, h })), xoa: [], doi: false };
+}
 function moSua(cd) {
   E = cd
-    ? { moi: false, goc: cd, id: cd.id, ten: cd.ten || '', ngay: cd.ngay || '', dia_diem: cd.dia_diem || '', nguon: cd.nguon || '',
+    ? { moi: false, goc: cd, id: cd.id, ten: cd.ten || '', ngay: cd.ngay || '', dia_diem: cd.dia_diem || '', nguon: cd.nguon || '', video: cd.video || '',
       loi: cd.loi || '', bai: cd.bai || '', anh: (cd.anh || []).map(([ten, w, h]) => ({ ten, w, h })), xoa: [], doi: false }
-    : { moi: true, goc: {}, id: '', ten: '', ngay: homNay(), dia_diem: '', nguon: '', loi: '', bai: '', anh: [], xoa: [], doi: false, tuDat: true };
+    : { moi: true, goc: {}, id: '', ten: '', ngay: homNay(), dia_diem: '', nguon: '', video: '', loi: '', bai: '', anh: [], xoa: [], doi: false, tuDat: true };
   veSua();
   khung('bo').scrollIntoView({ block: 'start' });
 }
@@ -407,6 +559,7 @@ function veSua() {
         truong('Ngày đăng', oNhap('ngay', { maxlength: 10, placeholder: 'ngày/tháng/năm' }), 'Bộ mới nhất hiện đầu tiên.'),
         truong('Địa điểm', oNhap('dia_diem', { maxlength: 120, placeholder: 'VD: Nhà hàng …, Tiền Giang' }))),
       truong('Link bài Facebook', oNhap('nguon', { type: 'url', maxlength: 300, placeholder: 'https://www.facebook.com/loopproduction.vn/posts/…' })),
+      truong('Link phim cưới (YouTube / Facebook / TikTok)', oNhap('video', { type: 'url', maxlength: 300, placeholder: 'https://www.youtube.com/watch?v=… (để trống: không có video)' })),
       truong('Câu chuyện', oNhap('loi', { maxlength: 3000 }, 4), 'Hiện ở đầu trang bộ ảnh và trên thẻ ở mục Sản phẩm.'),
       truong('Kể thêm', oNhap('bai', { maxlength: 8000 }, 5), 'Không bắt buộc. Mỗi đoạn cách nhau một dòng trống. Viết thật về ngày cưới giúp Google tìm thấy trang.')),
     el('div', { class: 'ad-khoi' },
@@ -464,6 +617,7 @@ async function luuBo() {
   if (!ten) { X.bao('Nhập tên bộ ảnh.', true); return; }
   if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(id) || id === 'mau') { X.bao('Mã chỉ gồm chữ thường không dấu, số và dấu gạch (VD: tu-thoi-hong-phuc).', true); return; }
   if (E.moi && (S.bo.some((b) => b.id === id) || [...S.tep.keys()].some((p) => p.startsWith(`anh/chu-de/${id}/`)))) { X.bao('Đã có bộ ảnh mã "' + id + '": đặt mã khác.', true); return; }
+  if ((E.video || '').trim() && !laVideo(E.video.trim())) { X.bao('Link phim cưới phải là link video YouTube, Facebook hoặc TikTok (hoặc tệp .mp4).', true); return; }
   if (E.anh.length < IT_NHAT) { X.bao('Bộ ảnh cần ít nhất ' + IT_NHAT + ' ảnh.', true); return; }
   if (!E.anh.some((a) => a.w >= a.h)) { X.bao('Bộ ảnh cần ít nhất một ảnh ngang (làm ảnh bìa).', true); return; }
   if (E.ngay.trim() && !/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(E.ngay.trim())) { X.bao('Ngày đăng viết dạng ngày/tháng/năm, VD 24/9/2026.', true); return; }
@@ -481,12 +635,14 @@ async function luuBo() {
   const du = { ...E.goc, id, ten, nguon: E.nguon.trim(), ngay: E.ngay.trim(), loi: E.loi.trim(), bai: E.bai.trim(), dia_diem: E.dia_diem.trim() };
   if (!du.bai) delete du.bai;
   if (!du.dia_diem) delete du.dia_diem;
+  du.video = (E.video || '').trim();
+  if (!du.video) delete du.video;
   du.anh = E.anh.map((a) => [a.ten, a.w, a.h]);
   du.so_cuoi = so;
   const moiSac = E.anh.filter((a) => a.moi).map((a) => a.moi.sac);
   if ((E.moi || !du.sac) && moiSac.length) du.sac = chuanSac(moiSac);
   const json = {};
-  for (const k of ['id', 'ten', 'nguon', 'ngay', 'loi', 'bai', 'dia_diem', 'chinh', 'nhan']) if (k in du) json[k] = du[k];
+  for (const k of ['id', 'ten', 'nguon', 'ngay', 'loi', 'bai', 'dia_diem', 'video', 'chinh', 'nhan']) if (k in du) json[k] = du[k];
   for (const k of Object.keys(du)) if (!(k in json) && !['anh', 'sac', 'so_cuoi'].includes(k)) json[k] = du[k];
   json.anh = du.anh; if (du.sac) json.sac = du.sac; json.so_cuoi = du.so_cuoi;
   thay.push({ p: thu + 'chu-de.json', sua: () => JSON.stringify(json, null, 1) });
@@ -496,7 +652,7 @@ async function luuBo() {
   for (const a of E.anh) if (a.tam !== undefined) tamDoi[`anh/chu-de/${id}/${a.ten}`] = a.tam ? [a.tam[0], a.tam[1], 'tay'] : null;
   if (Object.keys(tamDoi).length) thay.push({ p: TAM_TEP, sua: (cu) => vaTam(cu, tamDoi) });
 
-  await ghiLen(`Admin: ${E.moi ? 'thêm' : 'sửa'} bộ ảnh "${ten}"`, thay, () => { E.anh.forEach((a) => a.moi && URL.revokeObjectURL(a.moi.url)); E = null; });
+  return ghiLen(`Admin: ${E.moi ? 'thêm' : 'sửa'} bộ ảnh "${ten}"`, thay, () => { E.anh.forEach((a) => a.moi && URL.revokeObjectURL(a.moi.url)); E = null; });
 }
 
 async function xoaBo() {

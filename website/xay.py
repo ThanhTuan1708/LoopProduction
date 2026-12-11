@@ -537,6 +537,15 @@ def e(chu):
     return html_lib.escape(chu, quote=True)
 
 
+def thu_tu_hien(cac):
+    """Thứ tự hiện các bộ ảnh cưới (trang Sản phẩm, "Những đám cưới khác"): bộ có trong nguon/thu-tu-bo-anh.json (admin xếp
+    trong /admin/) đứng trước theo đúng thứ tự đó, bộ còn lại sau, mới nhất trước. Màu chủ đề không đổi theo thứ tự này."""
+    xep = [m for m in doc_json("nguon/thu-tu-bo-anh.json") if isinstance(m, str)]
+    vt = {m: i for i, m in enumerate(xep)}
+    moi_truoc = list(reversed(cac))
+    return sorted(moi_truoc, key=lambda cd: (0, vt[cd["id"]]) if cd["id"] in vt else (1, moi_truoc.index(cd)))
+
+
 def ta(x):
     """chữ hoặc (chữ, thuộc tính data-jh của chu()) -> (chữ, thuộc tính)."""
     return x if isinstance(x, tuple) else (x, "")
@@ -546,12 +555,12 @@ def the_dam_cuoi(cac, tieu, phu, bo=None, id_=""):
     """Khối thẻ dẫn sang trang từng đám cưới (mới nhất trước). tieu / phu: chữ hoặc chu(...)."""
     (tieu, at_t), (phu, at_p) = ta(tieu), ta(phu)
     the = ""
-    for cd in reversed(cac):
+    for cd in thu_tu_hien(cac):
         if cd["id"] == bo:
             continue
         b = anh_bia(cd)
         the += f"""
-    <a class="dc hien-dan" href="/san-pham/{cd['id']}/"><div class="o-anh"><img src="/anh/chu-de/{cd['id']}/{b[0]}-nho.jpg" alt="Phóng sự cưới {e(cd['ten'])}" loading="lazy" decoding="async" width="{b[1]}" height="{b[2]}"></div>
+    <a class="dc hien-dan" href="/san-pham/{cd['id']}/" data-bo="{cd['id']}"><div class="o-anh"><img src="/anh/chu-de/{cd['id']}/{b[0]}-nho.jpg" alt="Phóng sự cưới {e(cd['ten'])}" loading="lazy" decoding="async" width="{b[1]}" height="{b[2]}"></div>
       <h3>{e(cd['ten'])}</h3><p>{e(rut_gon(cd.get('loi', ''), 110))}</p><span>Xem album {len(cd['anh'])} ảnh</span></a>"""
     if not the:
         return ""
@@ -586,6 +595,17 @@ def trang_dam_cuoi(cd, cac):
     luoi = "".join(f'<a href="/anh/chu-de/{ma}/{a}.jpg" data-w="{w}" data-h="{h}" style="--r:{w / h:.3f}"><img src="/anh/chu-de/{ma}/{a}-nho.jpg" alt="Phóng sự cưới {e(ten)} – ảnh {i} – Loop Production" loading="lazy" decoding="async" width="{w}" height="{h}"></a>'
                    for i, (a, w, h) in enumerate(anh, 1))
     (t1, a1), (t2, a2), (t3, a3) = chu("dc_tieu"), chu("dc_anh_tieu"), chu("dc_anh_phu")
+    (t4, a4), (t5, a5) = chu("dc_phim_tieu"), chu("dc_phim_phu")
+    vd = cd.get("video", "").strip()
+    # phim cưới của bộ: ảnh bìa là ảnh bìa của bộ, bấm mới tải trình phát (chung.js); chưa có video thì khối ẩn (trình sửa trang hiện ô thêm)
+    phim = f"""<section class="phim-cuoi"{'' if vd else ' hidden'} data-bo="{ma}">
+  <h2 class="tieu hien-dan"{a4}>{t4}</h2>
+  <p class="phu-de hien-dan"{a5}>{t5}</p>
+  <div class="phim-khung hien-dan" data-video="{e(vd)}" data-ten="Phim cưới {e(ten)}">
+    <button type="button" class="phim-bia" aria-label="Phát phim cưới {e(ten)}"><img src="/anh/chu-de/{ma}/{b[0]}.jpg" alt="" loading="lazy" decoding="async" width="{b[1]}" height="{b[2]}"><span class="phim-chu"><span class="phim-nhan">Phim cưới</span><span class="phim-ten">{e(ten)}</span></span><span class="phim-phat" aria-hidden="true"></span></button>
+  </div>
+</section>
+"""
     than = (banner(e(ten), "Album phóng sự cưới · %d ảnh" % len(anh), "chu-de/%s/%s" % (ma, b[0]), ma, vet=[("Sản phẩm", "/san-pham/")],
                    j_tieu=jt(tep_cd, "ten"))
             + f"""<section class="cau-chuyen">
@@ -594,7 +614,7 @@ def trang_dam_cuoi(cd, cac):
     {doan}
   </div>
 </section>
-<section class="tat-ca" id="tat-ca">
+""" + phim + f"""<section class="tat-ca" id="tat-ca">
   <h2 class="tieu hien-dan"{a2}>{t2}</h2>
   <p class="phu-de hien-dan"{a3}>{t3}</p>
   <div class="luoi-tat" data-co-dinh>{luoi}</div>

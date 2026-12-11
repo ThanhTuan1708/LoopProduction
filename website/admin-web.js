@@ -48,7 +48,7 @@ async function mo() {
       el('button', { type: 'button', class: 'ad-nut phu', onclick: suaLienHe, text: 'Liên hệ & chi nhánh' }),
       el('button', { type: 'button', class: 'ad-nut phu', onclick: suaVideo, text: 'Video' }),
       el('span', { class: 'web-dem', id: 'webDem' }), nutBo, nutLuu),
-    el('p', { class: 'ad-ghi web-huong-dan', text: 'Bấm vào chữ để sửa (Enter: xong, Shift+Enter: xuống dòng, Esc: huỷ). Rê chuột lên một mục để thêm (＋) hoặc xoá (✕), lên ảnh để thay ảnh. Sửa xong bấm "Lưu lên web": web cập nhật sau khoảng 2–3 phút. Chữ đổi màu xanh là đã sửa, chưa lưu.' }),
+    el('p', { class: 'ad-ghi web-huong-dan', text: 'Bấm vào chữ để sửa (Enter: xong, Shift+Enter: xuống dòng, Esc: huỷ). Rê chuột lên một mục để thêm (＋) hoặc xoá (✕), lên thẻ bộ ảnh ở trang Sản phẩm để đổi thứ tự; trang của từng bộ ảnh có mục Phim cưới để tải video từ máy lên; lên ảnh để thay ảnh, chọn tâm ảnh; ảnh của bộ ảnh cưới còn thêm ảnh, làm bìa, xoá (ảnh lưu ngay). Sửa xong bấm "Lưu lên web": web cập nhật sau khoảng 2–3 phút. Chữ đổi màu xanh là đã sửa, chưa lưu.' }),
     el('div', { class: 'web-khung' }, frame));
   den('');
 }
@@ -99,6 +99,7 @@ function napTrang() {
     .sua-bang button:hover { background: #444; }
   `;
   doc.head.append(st);
+  ganPhim();
   doc.querySelectorAll('.hien-dan').forEach((x) => x.classList.add('thay'));
   doc.body.classList.toggle('sua-bat', cheDo === 'sua');
   // đánh dấu lại phần đã sửa / đã xoá trên trang này (thay đổi chưa lưu vẫn giữ khi chuyển trang)
@@ -142,15 +143,30 @@ function nut(chu, title, f) {
 /* rê chuột: thanh ＋ ✕ cho mục lặp lại, nút "Thay ảnh" cho ảnh */
 function re(ev) {
   if (cheDo !== 'sua' || ev.target.closest('.sua-thanh, .sua-bang')) return;
-  const muc = ev.target.closest('[data-l], [data-jl]');
-  if (muc && !muc.classList.contains('sua-xoa')) {
+  const the = ev.target.closest('#bo-anh a[data-bo]');          // thẻ bộ ảnh cưới ở trang Sản phẩm: đổi thứ tự
+  const muc = !the && ev.target.closest('[data-l], [data-jl]');
+  if (the) {
+    thanhMuc.replaceChildren(nut('◀ Lên trước', 'Đưa bộ ảnh này lên trước một bậc', () => xepBo(the, -1)),
+      nut('⇤ Lên đầu', 'Đưa bộ ảnh này lên đầu danh sách', () => xepBo(the, 'dau')), nut('Ra sau ▶', 'Đưa bộ ảnh này ra sau một bậc', () => xepBo(the, 1)));
+    datThanh(thanhMuc, the, 'phai');
+  } else if (muc && !muc.classList.contains('sua-xoa')) {
     thanhMuc.replaceChildren(nut('＋ Thêm', 'Thêm một mục giống mục này ngay sau nó', () => themMuc(muc)), nut('✕ Xoá', 'Xoá mục này', () => xoaMuc(muc)));
     datThanh(thanhMuc, muc, 'phai');
   } else if (!ev.target.closest('.sua-thanh')) thanhMuc.hidden = true;
   const img = ev.target.closest('img') || (ev.target.closest('figure, .o-anh, .anh, a[data-o]') || { querySelector: () => null }).querySelector('img');
   const ma = img && maAnh(img);
   if (ma) {
-    thanhAnh.replaceChildren(nut(ma.bo ? 'Ảnh của bộ ảnh cưới' : 'Thay ảnh', ma.bo ? 'Ảnh này thuộc một bộ ảnh cưới: sửa ở tab Bộ ảnh cưới' : 'Thay ảnh ' + ma.ma, () => thayAnh(ma)));
+    if (ma.bo) {
+      thanhAnh.replaceChildren(
+        nut('Thay ảnh', 'Thay ảnh ' + ma.ten + ' của bộ ' + ma.bo, () => anhBo(ma, 'thay', img)),
+        nut('＋ Thêm ảnh', 'Thêm ảnh vào bộ, ngay sau ảnh này', () => anhBo(ma, 'them', img)),
+        nut('★ Bìa', 'Làm ảnh bìa của bộ (ảnh ngang)', () => anhBo(ma, 'bia', img)),
+        nut('◎ Tâm', 'Chọn chỗ giữ lại khi web cắt ảnh (khuôn mặt)', () => anhBo(ma, 'tam', img)),
+        nut('✕ Xoá', 'Xoá ảnh khỏi bộ', () => anhBo(ma, 'xoa', img)));
+    } else {
+      thanhAnh.replaceChildren(nut('Thay ảnh', 'Thay ảnh ' + ma.ma, () => thayAnh(ma, img)),
+        ma.ma.startsWith('logo') ? null : nut('◎ Tâm', 'Chọn chỗ giữ lại khi web cắt ảnh (khuôn mặt)', async () => { anThanh(); try { await D.dv.tamAnhMa(ma.ma); } catch (e) { D.bao(e.message, true); } }));
+    }
     datThanh(thanhAnh, img, 'trai');
   } else if (!ev.target.closest('.sua-thanh')) thanhAnh.hidden = true;
 }
@@ -162,21 +178,37 @@ function maAnh(img) {                           // ảnh lẻ anh/<mã>.jpg (k�
   const s = (img.getAttribute('src') || '').split('?')[0];
   let m = /^\/anh\/([\w-]+?)(?:-nho)?\.(?:jpg|png)$/.exec(s);
   if (m) return { ma: m[1] };
-  m = /^\/anh\/chu-de\/([\w-]+)\//.exec(s);
-  return m ? { bo: m[1] } : null;
+  m = /^\/anh\/chu-de\/([\w-]+)\/(\w+?)(?:-nho)?\.jpg$/.exec(s);
+  return m ? { bo: m[1], ten: m[2] } : null;
 }
 
-async function thayAnh(ma) {
-  anThanh();
-  if (ma.bo) { D.bao('Ảnh của bộ ảnh cưới: mở tab "Bộ ảnh cưới" để thêm / xoá / đổi ảnh của bộ đó.'); return; }
-  const f = await chonTep(ma.ma.endsWith('logo') ? 'image/png' : 'image/jpeg,image/png,image/webp');
-  if (!f) return;
-  try { await D.dv.thayAnhMa(ma.ma, f); } catch (e) { D.bao(e.message, true); }
+/* ảnh của bộ ảnh cưới: thay / thêm / làm bìa / tâm ảnh / xoá, lưu ngay (một commit) */
+async function anhBo(ma, loai, img) {
+  anThanh(); ketThucSua();
+  const viec = { loai, ten: ma.ten };
+  if (loai === 'thay') { viec.file = await chonTep('image/jpeg,image/png,image/webp'); if (!viec.file) return; }
+  if (loai === 'them') { viec.files = await chonTep('image/jpeg,image/png,image/webp', true); if (!viec.files.length) return; }
+  try {
+    const ok = await D.dv.suaAnhBo(ma.bo, viec);
+    if (!ok) return;
+    const o = img.closest('a[href*="/anh/chu-de/"], figure') || img;
+    if (loai === 'thay') { img.src = URL.createObjectURL(viec.file); img.removeAttribute('srcset'); }
+    if (loai === 'xoa') o.style.display = 'none';
+    if (loai === 'them') D.bao('Đã thêm ' + viec.files.length + ' ảnh. Web cập nhật sau khoảng 2–3 phút (tải lại khung để thấy).');
+  } catch (e) { D.bao(e.message, true); }
 }
-function chonTep(accept) {
+
+async function thayAnh(ma, img) {
+  anThanh();
+  const f = await chonTep(ma.ma.startsWith('logo') ? 'image/png' : 'image/jpeg,image/png,image/webp');
+  if (!f) return;
+  try { await D.dv.thayAnhMa(ma.ma, f); if (img) img.src = URL.createObjectURL(f); } catch (e) { D.bao(e.message, true); }
+}
+function chonTep(accept, nhieu) {             // -> File | [File] (nhieu); huỷ: null | []
   return new Promise((ok) => {
-    const i = el('input', { type: 'file', accept });
-    i.addEventListener('change', () => ok(i.files[0] || null));
+    const i = el('input', { type: 'file', accept, multiple: !!nhieu });
+    i.addEventListener('change', () => ok(nhieu ? [...i.files] : i.files[0] || null));
+    i.addEventListener('cancel', () => ok(nhieu ? [] : null));
     i.click();
   });
 }
@@ -186,7 +218,7 @@ function bam(ev) {
   if (cheDo !== 'sua') return;
   if (ev.target.closest('.sua-thanh, .sua-bang')) return;
   const x = ev.target.closest('[data-s], [data-j], [data-jh]');
-  if (ev.target.closest('a, button, label, summary') || x) { ev.preventDefault(); }
+  if (ev.target.closest('a, button, label, summary, img') || x) { ev.preventDefault(); ev.stopPropagation(); }   // không mở link / hộp xem ảnh khi đang sửa
   if (!x || x.classList.contains('sua-xoa') || x.closest('.sua-xoa')) { if (dangSua && !ev.target.closest('.sua-dang')) ketThucSua(); return; }
   if (dangSua === x) return;
   ketThucSua();
@@ -354,6 +386,77 @@ function xoaMuc(muc) {
     const [tep, duong] = muc.dataset.jl.split('|');
     ops.push({ loai: 'jxoa', tep, duong }); muc.classList.add('sua-xoa');
   }
+  demLai();
+}
+
+/* PHIM CƯỚI của bộ ảnh (trang /san-pham/<mã>/): luôn hiện khối, video đã có thì hiện trình phát luôn;
+   nút tải video từ máy lên / đổi / xoá (lưu ngay, một commit) */
+function ganPhim() {
+  const sec = doc.querySelector('.phim-cuoi[data-bo]');
+  if (!sec) return;
+  const khungP = sec.querySelector('.phim-khung');
+  const bia = (sec.querySelector('.phim-bia img') || {}).src || '';
+  const hien = (src) => {                       // trình phát ngay trong khung (tệp video), hoặc giữ ảnh bìa (link mạng xã hội)
+    khungP.querySelectorAll('.phim-trong').forEach((x) => x.remove());
+    if (!src) {
+      const o = doc.createElement('div'); o.className = 'phim-trong';
+      const b = nut('＋ Tải video từ máy lên', 'Chọn tệp video (.mp4) trong máy', () => taiLen()); b.className = 'phim-nut-lon';
+      o.append(Object.assign(doc.createElement('b'), { textContent: 'Bộ ảnh này chưa có phim cưới' }), b,
+        Object.assign(doc.createElement('span'), { textContent: 'Tệp .mp4, tối đa 70 MB (nên dưới 40 MB). Khách chỉ thấy mục này khi đã có video.' }));
+      khungP.append(o); return;
+    }
+    if (/\.(mp4|webm)(\?|$)/i.test(src) || src.startsWith('blob:')) {
+      const v = doc.createElement('video'); v.src = src; v.controls = true; v.playsInline = true; v.preload = 'metadata'; if (bia) v.poster = bia;
+      khungP.replaceChildren(v); khungP.classList.add('dang-phat');
+    }
+  };
+  const thanh = () => {
+    sec.querySelectorAll('.sua-thanh.phim-sua').forEach((x) => x.remove());
+    const t = doc.createElement('div'); t.className = 'sua-thanh phim-sua';
+    const co = !!khungP.dataset.video;
+    t.append(nut(co ? '⟳ Đổi video' : '＋ Tải video lên', 'Chọn tệp video (.mp4) trong máy', taiLen));
+    if (co) t.append(nut('✕ Xoá video', 'Bỏ video khỏi bộ ảnh này', xoa));
+    khungP.before(t);
+  };
+  const xong = (kq, src) => {
+    if (kq === undefined) return;
+    khungP.dataset.video = kq || '';
+    if (!kq) { khungP.replaceChildren(); khungP.classList.remove('dang-phat'); }
+    hien(kq ? src : ''); thanh();
+    D.bao(kq ? 'Đã lưu phim cưới. Web cập nhật sau khoảng 2–3 phút.' : 'Đã xoá phim cưới của bộ ảnh.');
+  };
+  const taiLen = async () => {
+    const f = await chonTep('video/mp4,video/webm,.mp4,.webm');
+    if (!f) return;
+    try { xong(await D.dv.suaVideoBo(sec.dataset.bo, { file: f }), URL.createObjectURL(f)); } catch (e) { D.bao(e.message, true); }
+  };
+  const xoa = async () => {
+    try { xong(await D.dv.suaVideoBo(sec.dataset.bo, { xoa: true })); } catch (e) { D.bao(e.message, true); }
+  };
+  const st = doc.createElement('style');
+  st.textContent = `.sua-thanh.phim-sua { position: static; justify-content: center; align-items: center; gap: 10px; margin: 34px 0 -16px; }
+    .phim-trong { position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 30px; background: rgba(0,0,0,.6); color: #fff; font: 400 15px/1.5 system-ui, sans-serif; text-align: center; }
+    .phim-trong b { font-size: 22px; font-weight: 600; }
+    .phim-khung:has(.phim-trong) .phim-phat, .phim-khung:has(.phim-trong) .phim-chu { display: none; }
+    .phim-nut-lon { padding: 16px 30px; border: 0; border-radius: 4px; background: #C8452E; color: #fff; font: 700 18px/1 system-ui, sans-serif; cursor: pointer; box-shadow: 0 6px 20px rgba(0,0,0,.35); }
+    .phim-nut-lon:hover { background: #a8361f; }`;
+  doc.head.append(st);
+  sec.hidden = false;
+  hien(khungP.dataset.video);
+  thanh();
+}
+
+/* thứ tự bộ ảnh cưới (nguon/thu-tu-bo-anh.json): lấy theo thứ tự thẻ trong mục Bộ ảnh cưới của trang Sản phẩm */
+function xepBo(the, buoc) {
+  anThanh(); ketThucSua();
+  const cha = the.parentElement;
+  if (buoc === 'dau') cha.prepend(the);
+  else if (buoc < 0 && the.previousElementSibling) the.previousElementSibling.before(the);
+  else if (buoc > 0 && the.nextElementSibling) the.nextElementSibling.after(the);
+  the.classList.add('sua-doi');
+  const ma = [...cha.querySelectorAll('a[data-bo]')].map((a) => a.dataset.bo);
+  ops = ops.filter((o) => !(o.loai === 'jfn' && o.tep === 'nguon/thu-tu-bo-anh.json'));
+  ops.push({ loai: 'jfn', tep: 'nguon/thu-tu-bo-anh.json', fn: (o) => { o.length = 0; o.push(...ma); } });
   demLai();
 }
 

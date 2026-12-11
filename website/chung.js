@@ -231,6 +231,35 @@
   veVideo();
   window.LOOP_VE_VIDEO = veVideo;
 
+  /* PHIM CƯỚI của bộ ảnh: ảnh bìa của bộ + nút phát; bấm mới tải YouTube / Facebook / TikTok hoặc tệp .mp4 */
+  var phatPhim = function (k) {
+    var url = k.getAttribute('data-video'), l = loaiVideo(url), ten = k.getAttribute('data-ten') || 'Phim cưới', o;
+    if (/\.(mp4|webm)(\?|$)/i.test(url)) {
+      o = document.createElement('video'); o.src = url; o.controls = true; o.autoplay = true; o.playsInline = true;
+      var bia = k.querySelector('img'); if (bia) o.poster = bia.src;
+    } else if (l) {
+      o = document.createElement('iframe'); o.title = ten; o.allowFullscreen = true;
+      o.allow = 'autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share; fullscreen';
+      o.src = l.nhom === 'youtube' ? 'https://www.youtube-nocookie.com/embed/' + l.id + '?autoplay=1&rel=0'
+        : l.nhom === 'tiktok' ? 'https://www.tiktok.com/player/v1/' + l.id + '?autoplay=1&rel=0'
+        : 'https://www.facebook.com/plugins/video.php?autoplay=true&show_text=false&href=' + encodeURIComponent(url);
+    } else return;
+    k.replaceChildren(o); k.classList.add('dang-phat');
+  };
+  document.querySelectorAll('.phim-khung[data-video]').forEach(function (k) {
+    var url = k.getAttribute('data-video'), l = loaiVideo(url);
+    if (!url) return;
+    if (l && (l.doc || l.nhom === 'tiktok')) k.classList.add('doc');
+    var nut = k.querySelector('.phim-bia');
+    if (nut) nut.onclick = function () { if (!document.documentElement.classList.contains('dang-sua')) phatPhim(k); };
+    if (l) {
+      var mo = document.createElement('p'); mo.className = 'phim-mo';
+      mo.innerHTML = '<a target="_blank" rel="noopener"></a>';
+      mo.firstChild.href = url; mo.firstChild.textContent = 'Xem trên ' + (l.nhom === 'youtube' ? 'YouTube' : l.nhom === 'tiktok' ? 'TikTok' : 'Facebook') + ' ↗';
+      k.after(mo);
+    }
+  });
+
   /* CONTENT: kênh TikTok + trang Facebook, chỉ tải khi khách cuộn tới (mã nhúng của hai mạng xã hội khá nặng) */
   var nhung = function (o) {
     var loai = o.getAttribute('data-nhung'), url = o.getAttribute('data-url');
