@@ -147,7 +147,11 @@ function re(ev) {
   const muc = !the && ev.target.closest('[data-l], [data-jl]');
   if (the) {
     thanhMuc.replaceChildren(nut('◀ Lên trước', 'Đưa bộ ảnh này lên trước một bậc', () => xepBo(the, -1)),
-      nut('⇤ Lên đầu', 'Đưa bộ ảnh này lên đầu danh sách', () => xepBo(the, 'dau')), nut('Ra sau ▶', 'Đưa bộ ảnh này ra sau một bậc', () => xepBo(the, 1)));
+      nut('⇤ Lên đầu', 'Đưa bộ ảnh này lên đầu danh sách', () => xepBo(the, 'dau')), nut('Ra sau ▶', 'Đưa bộ ảnh này ra sau một bậc', () => xepBo(the, 1)),
+      nut('✦ Phong cách', 'Chọn phong cách của bộ ảnh (khách lọc ở trang Sản phẩm)', async () => {
+        anThanh();
+        try { if (await D.dv.suaPhongCachBo(the.dataset.bo)) D.bao('Đã lưu phong cách. Web cập nhật sau khoảng 2–3 phút.'); } catch (e) { D.bao(e.message, true); }
+      }));
     datThanh(thanhMuc, the, 'phai');
   } else if (muc && !muc.classList.contains('sua-xoa')) {
     thanhMuc.replaceChildren(nut('＋ Thêm', 'Thêm một mục giống mục này ngay sau nó', () => themMuc(muc)), nut('✕ Xoá', 'Xoá mục này', () => xoaMuc(muc)));
@@ -647,7 +651,7 @@ async function suaVideo() {
   const ds = await docJson('nguon/video.json');
   const bang = el('ol', { class: 'web-vd' });
   const dong = (v) => {
-    const ten = el('input', { type: 'text', value: v.ten || '', placeholder: 'Tên video' }), url = el('input', { type: 'url', value: v.url || '', placeholder: 'Link YouTube / TikTok / Facebook' });
+    const ten = el('input', { type: 'text', value: v.ten || '', placeholder: 'Tên video' }), url = el('input', { type: 'url', value: v.url || '', placeholder: 'Link TikTok / Facebook' });
     const li = el('li', {}, ten, url,
       el('button', { type: 'button', class: 'ad-nut phu', title: 'Lên', onclick: () => li.previousElementSibling && li.previousElementSibling.before(li), text: '↑' }),
       el('button', { type: 'button', class: 'ad-nut phu', title: 'Xuống', onclick: () => li.nextElementSibling && li.nextElementSibling.after(li), text: '↓' }),
@@ -662,7 +666,7 @@ async function suaVideo() {
   [['Ghi lại', true], ['Huỷ', false, 'phu']]);
   if (!ok) return;
   const moi = [...bang.children].map((li) => li._lay()).filter((v) => v.url);
-  if (moi.some((v) => !/^https:\/\/(www\.)?(youtube\.com|youtu\.be|tiktok\.com|facebook\.com|fb\.watch)\//.test(v.url))) { D.bao('Có link không phải YouTube / TikTok / Facebook.', true); return; }
+  if (moi.some((v) => !/^https:\/\/([\w-]+\.)*(tiktok\.com|facebook\.com|fb\.watch)\//.test(v.url))) { D.bao('Chỉ dùng link video TikTok / Facebook (web không dùng video YouTube).', true); return; }
   for (const v of moi) if (!v.bia || !/tiktok/.test(v.url)) delete v.bia;
   themViec({ loai: 'jfn', tep: 'nguon/video.json', fn: (o) => { o.length = 0; o.push(...moi); } });
 }

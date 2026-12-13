@@ -15,6 +15,7 @@ const GOC = (G.thu_muc || 'website') + '/';
 const R = '/repos/' + G.owner + '/' + G.repo;
 const CO_LON = 2000, CO_NHO = 900, NEN_TOI_DA = 60, IT_NHAT = 4;
 const TAM_TEP = 'nguon/tam-anh.json', CO_ANH_TEP = 'anh/co_anh.json', THU_TU_TEP = 'nguon/thu-tu-bo-anh.json';
+const PC_TEP = 'nguon/phong-cach.json', CHU_DE_TEP = 'nguon/chu-de-cai-dat.json';
 
 let X;                 // từ admin.js: db, F, bao, el, $, auth
 let el;
@@ -43,14 +44,14 @@ async function mo(tab) {
     catch (e) { X.bao('Không đọc được mã GitHub: ' + (e.code || e.message) + ' (đã dán luật Firestore mới chưa?)', true); }
   }
   X.$('ghKetNoi').hidden = !!ma;
-  if (!ma) { khung('bo').replaceChildren(); khung('le').replaceChildren(); return; }
+  if (!ma) { khung('bo').replaceChildren(); khung('le').replaceChildren(); khung('cd').replaceChildren(); return; }
   if (!S) {
     if (tab !== 'web') khung(tab).replaceChildren(el('p', { class: 'trong', text: 'Đang đọc ảnh từ GitHub…' }));
     try { await taiLai(); } catch (e) { loiGh(e); if (tab !== 'web') khung(tab).replaceChildren(el('p', { class: 'trong', text: 'Không đọc được repo GitHub.' })); return; }
   }
   ve();
 }
-const ve = () => (tabMo === 'bo' ? veBo() : tabMo === 'le' ? veLe() : null);
+const ve = () => (tabMo === 'bo' ? veBo() : tabMo === 'le' ? veLe() : tabMo === 'cd' ? veCd() : null);
 
 /* cho admin-web.js (tab "Sửa trang web"): dùng chung mã GitHub, hàm ghi, hộp thoại, thay ảnh lẻ */
 export const dv = {
@@ -74,11 +75,28 @@ export const dv = {
   suaAnhBo,
   suaVideoBo,
   laVideo,
+  suaPhongCachBo,
 };
+
+/* đổi phong cách của một bộ ảnh từ trang sửa web (thẻ bộ ảnh ở trang Sản phẩm) -> true nếu đã lưu */
+async function suaPhongCachBo(boId) {
+  if (E && E.doi) throw new Error('Đang sửa dở một bộ ảnh ở tab "Bộ ảnh cưới": lưu hoặc huỷ ở đó trước.');
+  if (!S) await taiLai();
+  const cd = S.bo.find((b) => b.id === boId);
+  if (!cd) throw new Error('Không thấy bộ ảnh "' + boId + '" trên GitHub.');
+  const chon = [...(cd.phong_cach || [])];
+  const ok = await hoi([el('h3', { text: 'Phong cách · ' + (cd.ten || cd.id) }),
+    el('p', { class: 'ad-ghi', text: 'Khách lọc bộ ảnh theo phong cách ở trang Sản phẩm. Chọn một hoặc nhiều phong cách hợp với đám cưới này.' }),
+    oPhongCach(chon)], [['Lưu lên web', true], ['Huỷ', false, 'phu']]);
+  if (!ok || chon.join() === (cd.phong_cach || []).join()) return false;
+  moSuaNgam(cd);
+  E.phong_cach = chon; E.doi = true;
+  try { return !!(await luuBo()); } finally { E = null; }
+}
 
 function laVideo(url) {
   if (/^\/anh\/chu-de\/[\w-]+\/phim-\d+\.(mp4|webm)$/.test(url)) return true;   // video đã tải lên từ trang sửa
-  return /^https:\/\/\S+$/.test(url) && (/(youtu\.be\/|youtube\.com\/(watch\?|shorts\/|embed\/|live\/))/.test(url) || /(facebook\.com|fb\.watch)\//.test(url)
+  return /^https:\/\/\S+$/.test(url) && (/(facebook\.com|fb\.watch)\//.test(url)
     || /tiktok\.com\/.*\/video\/\d+/.test(url) || /\.(mp4|webm)(\?|$)/i.test(url));
 }
 
@@ -238,13 +256,13 @@ async function napKho() {
   for (const x of cay.tree) {
     if (x.type !== 'blob' || !x.path.startsWith(GOC)) continue;
     const p = x.path.slice(GOC.length);
-    if (p.startsWith('anh/') || p === TAM_TEP || p === THU_TU_TEP) tep.set(p, x.sha);
+    if (p.startsWith('anh/') || [TAM_TEP, THU_TU_TEP, PC_TEP, CHU_DE_TEP].includes(p)) tep.set(p, x.sha);
   }
   const json = (p) => (tep.has(p) ? docBlob(tep.get(p)).then(JSON.parse) : Promise.resolve(null));
   const cacBo = [...tep.keys()].filter((p) => /^anh\/chu-de\/[\w-]+\/chu-de\.json$/.test(p));
-  const [coAnh, tam, thuTu, ...bo] = await Promise.all([json(CO_ANH_TEP), json(TAM_TEP), json(THU_TU_TEP), ...cacBo.map(json)]);
+  const [coAnh, tam, thuTu, pc, cdCai, ...bo] = await Promise.all([json(CO_ANH_TEP), json(TAM_TEP), json(THU_TU_TEP), json(PC_TEP), json(CHU_DE_TEP), ...cacBo.map(json)]);
   bo.sort((a, b) => ngaySo(b) - ngaySo(a));
-  return { sha, tep, coAnh: coAnh || {}, tam: tam || {}, thuTu: Array.isArray(thuTu) ? thuTu : [], bo };
+  return { sha, tep, coAnh: coAnh || {}, tam: tam || {}, thuTu: Array.isArray(thuTu) ? thuTu : [], pc: Array.isArray(pc) ? pc : [], cdCai: cdCai || {}, bo };
 }
 async function taiLai() {
   if (!napDo) napDo = napKho().finally(() => (napDo = null));
@@ -501,15 +519,82 @@ function veBo() {
     })) : el('p', { class: 'trong', text: 'Chưa có bộ ảnh nào.' })].filter(Boolean));
 }
 
+/* ---------- CHỦ ĐỀ WEB: cách chọn chủ đề (bộ ảnh + màu) mỗi lượt khách vào -> nguon/chu-de-cai-dat.json ---------- */
+const CHE_DO = [
+  ['ngau-nhien', 'Ngẫu nhiên mỗi lượt khách', 'Mỗi lượt khách vào, web chọn ngẫu nhiên một bộ ảnh (khác lượt trước). Như hiện nay.'],
+  ['chon', 'Ngẫu nhiên trong các bộ tôi chọn', 'Chỉ dùng những bộ ảnh bạn đánh dấu bên dưới, vd chỉ bộ phong cách Sang trọng.'],
+  ['theo-ngay', 'Mỗi ngày một bộ, lần lượt', 'Trong một ngày mọi khách thấy cùng một chủ đề; sang ngày mới đổi sang bộ kế tiếp.'],
+  ['co-dinh', 'Cố định một bộ', 'Cả web luôn dùng một bộ ảnh (và màu của bộ đó), vd trong dịp khuyến mãi.'],
+];
+let CD = null;          // bản đang chỉnh (chưa lưu)
+function veCd() {
+  const goc = { che_do: 'ngau-nhien', chon: [], co_dinh: '', phut: 30, giu_mau: true, ...S.cdCai };
+  if (!CD) CD = JSON.parse(JSON.stringify(goc));
+  const doi = JSON.stringify(CD) !== JSON.stringify(goc);
+  const bo = thuTuBo(S.thuTu);
+  const ds = [...(CD.giu_mau ? [{ id: 'mau', ten: 'Bộ ảnh mẫu (màu xanh lá gốc)', mau: true }] : []), ...bo];
+  const dat = (k, v) => { CD[k] = v; veCd(); };
+  const coChon = CD.che_do === 'chon', coDinh = CD.che_do === 'co-dinh';
+  const the = ds.map((cd) => {
+    const chon = coChon ? CD.chon.includes(cd.id) : coDinh ? CD.co_dinh === cd.id : true;
+    const b = !cd.mau && biaCua(cd.anh || []);
+    const o = el('input', { type: coDinh ? 'radio' : 'checkbox', name: 'cdChon', checked: chon, disabled: !coChon && !coDinh });
+    o.addEventListener('change', () => {
+      if (coDinh) dat('co_dinh', cd.id);
+      else dat('chon', o.checked ? [...CD.chon, cd.id] : CD.chon.filter((m) => m !== cd.id));
+    });
+    return el('label', { class: 'cd-the' + (chon ? ' chon' : '') + (!coChon && !coDinh ? ' tat' : '') },
+      el('div', { class: 'bo-anh' }, b ? hinh(`anh/chu-de/${cd.id}/${b[0]}-nho.jpg`) : hinh('anh/bia-hon.jpg')),
+      el('div', { class: 'cd-ten' }, o, el('b', { text: cd.ten || cd.id })),
+      el('a', { href: '/?chu-de=' + cd.id, target: '_blank', rel: 'noopener', class: 'cd-xem', text: 'Xem thử ↗' }));
+  });
+  khung('cd').replaceChildren(...[
+    el('div', { class: 'ad-khoi' },
+      el('h3', { text: 'Chủ đề của web' }),
+      el('p', { class: 'ad-ghi', text: 'Mỗi bộ ảnh cưới là một "chủ đề": ảnh bìa, banner các trang và màu nhấn của web lấy từ bộ ảnh đó. Chọn cách web đổi chủ đề cho khách:' }),
+      el('div', { class: 'cd-che-do' }, CHE_DO.map(([m, ten, mo]) => {
+        const r = el('input', { type: 'radio', name: 'cdCheDo', checked: CD.che_do === m });
+        r.addEventListener('change', () => dat('che_do', m));
+        return el('label', { class: 'cd-cach' + (CD.che_do === m ? ' chon' : '') }, r, el('span', {}, el('b', { text: ten }), el('small', { text: mo })));
+      })),
+      el('div', { class: 'cd-phu' },
+        el('label', {}, 'Giữ chủ đề cho mỗi khách trong ',
+          (() => { const o = el('input', { type: 'number', min: 1, max: 1440, value: CD.phut, style: 'width:80px' }); o.addEventListener('change', () => dat('phut', Math.max(1, Math.min(1440, +o.value || 30)))); return o; })(),
+          ' phút (rồi lượt sau đổi chủ đề khác)'),
+        (() => { const o = el('input', { type: 'checkbox', checked: !!CD.giu_mau }); o.addEventListener('change', () => { CD.giu_mau = o.checked; if (!o.checked) { CD.chon = CD.chon.filter((m) => m !== 'mau'); if (CD.co_dinh === 'mau') CD.co_dinh = ''; } veCd(); });
+          return el('label', {}, o, ' Dùng cả bộ ảnh mẫu (ảnh và màu xanh lá gốc của web)'); })())),
+    el('div', { class: 'ad-khoi' },
+      el('div', { class: 'bo-dau' },
+        el('h3', { text: coChon ? 'Đánh dấu các bộ được dùng (' + CD.chon.length + ')' : coDinh ? 'Chọn bộ ảnh dùng cho cả web' : 'Các chủ đề đang dùng (' + ds.length + ')' }),
+        coChon && S.pc.length ? el('div', { class: 'cd-nhanh' }, 'Chọn nhanh: ', S.pc.map((pc) => el('button', { type: 'button', class: 'ad-nut phu',
+          onclick: () => dat('chon', bo.filter((cd) => (cd.phong_cach || []).includes(pc.id)).map((cd) => cd.id)), text: pc.ten.split('·')[0].trim() })),
+          el('button', { type: 'button', class: 'ad-nut phu', onclick: () => dat('chon', ds.map((cd) => cd.id)), text: 'Tất cả' }),
+          el('button', { type: 'button', class: 'ad-nut phu', onclick: () => dat('chon', []), text: 'Bỏ chọn' })) : null),
+      el('div', { class: 'cd-luoi' }, the)),
+    el('div', { class: 'bo-xep-luu cd-luu' + (doi ? '' : ' an') },
+      el('b', { text: doi ? 'Có thay đổi chưa lưu.' : 'Đang dùng cách chọn này trên web.' }),
+      el('button', { type: 'button', class: 'ad-nut', disabled: !doi, onclick: luuCd, text: 'Lưu lên web' }),
+      el('button', { type: 'button', class: 'ad-nut phu', disabled: !doi, onclick: () => { CD = null; veCd(); }, text: 'Huỷ' })),
+  ].filter(Boolean));
+}
+async function luuCd() {
+  if (CD.che_do === 'chon' && !CD.chon.length) { X.bao('Đánh dấu ít nhất một bộ ảnh.', true); return; }
+  if (CD.che_do === 'co-dinh' && !CD.co_dinh) { X.bao('Chọn một bộ ảnh dùng cho cả web.', true); return; }
+  const du = { che_do: CD.che_do, chon: CD.che_do === 'chon' ? CD.chon : [], co_dinh: CD.che_do === 'co-dinh' ? CD.co_dinh : '', phut: CD.phut, giu_mau: !!CD.giu_mau };
+  const ten = CHE_DO.find((x) => x[0] === du.che_do)[1].toLowerCase();
+  const ok = await ghiLen('Admin: chủ đề web: ' + ten, [{ p: CHU_DE_TEP, suaChu: () => JSON.stringify(du, null, 1) + '\n' }], () => { S.cdCai = du; CD = null; });
+  if (ok) veCd();
+}
+
 function moSuaNgam(cd) {
-  E = { moi: false, goc: cd, id: cd.id, ten: cd.ten || '', ngay: cd.ngay || '', dia_diem: cd.dia_diem || '', nguon: cd.nguon || '', video: cd.video || '',
+  E = { moi: false, goc: cd, id: cd.id, ten: cd.ten || '', ngay: cd.ngay || '', dia_diem: cd.dia_diem || '', nguon: cd.nguon || '', video: cd.video || '', phong_cach: [...(cd.phong_cach || [])],
     loi: cd.loi || '', bai: cd.bai || '', anh: (cd.anh || []).map(([ten, w, h]) => ({ ten, w, h })), xoa: [], doi: false };
 }
 function moSua(cd) {
   E = cd
-    ? { moi: false, goc: cd, id: cd.id, ten: cd.ten || '', ngay: cd.ngay || '', dia_diem: cd.dia_diem || '', nguon: cd.nguon || '', video: cd.video || '',
+    ? { moi: false, goc: cd, id: cd.id, ten: cd.ten || '', ngay: cd.ngay || '', dia_diem: cd.dia_diem || '', nguon: cd.nguon || '', video: cd.video || '', phong_cach: [...(cd.phong_cach || [])],
       loi: cd.loi || '', bai: cd.bai || '', anh: (cd.anh || []).map(([ten, w, h]) => ({ ten, w, h })), xoa: [], doi: false }
-    : { moi: true, goc: {}, id: '', ten: '', ngay: homNay(), dia_diem: '', nguon: '', video: '', loi: '', bai: '', anh: [], xoa: [], doi: false, tuDat: true };
+    : { moi: true, goc: {}, id: '', ten: '', ngay: homNay(), dia_diem: '', nguon: '', video: '', phong_cach: [], loi: '', bai: '', anh: [], xoa: [], doi: false, tuDat: true };
   veSua();
   khung('bo').scrollIntoView({ block: 'start' });
 }
@@ -530,6 +615,20 @@ function oNhap(khoa, thuoc, dong) {
     if (khoa === 'ten' && E.moi && E.tuDat) { E.id = taoMa(o.value); const m = khung('bo').querySelector('[data-k=id]'); if (m) m.value = E.id; }
   });
   return o;
+}
+function oPhongCach(dsChon) {          // các ô chọn phong cách (nguon/phong-cach.json); dsChon: mảng được sửa (mặc định E.phong_cach)
+  const chon = dsChon || E.phong_cach;
+  if (!S.pc.length) return el('p', { class: 'ad-ghi', text: 'Chưa có danh sách phong cách (nguon/phong-cach.json).' });
+  return el('div', { class: 'pc-chon' }, S.pc.map((pc) => {
+    const o = el('input', { type: 'checkbox', checked: chon.includes(pc.id) });
+    o.addEventListener('change', () => {
+      const i = chon.indexOf(pc.id);
+      if (o.checked && i < 0) chon.push(pc.id); else if (!o.checked && i >= 0) chon.splice(i, 1);
+      chon.sort((a, b) => S.pc.findIndex((x) => x.id === a) - S.pc.findIndex((x) => x.id === b));
+      if (!dsChon) daDoi();
+    });
+    return el('label', { class: 'pc-o', title: pc.mo || '' }, o, el('span', { text: pc.ten }));
+  }));
 }
 const truong = (nhan, o, ghi) => el('label', { class: 'bo-truong' }, el('span', { text: nhan }), o, ghi ? el('small', { text: ghi }) : null);
 
@@ -559,7 +658,8 @@ function veSua() {
         truong('Ngày đăng', oNhap('ngay', { maxlength: 10, placeholder: 'ngày/tháng/năm' }), 'Bộ mới nhất hiện đầu tiên.'),
         truong('Địa điểm', oNhap('dia_diem', { maxlength: 120, placeholder: 'VD: Nhà hàng …, Tiền Giang' }))),
       truong('Link bài Facebook', oNhap('nguon', { type: 'url', maxlength: 300, placeholder: 'https://www.facebook.com/loopproduction.vn/posts/…' })),
-      truong('Link phim cưới (YouTube / Facebook / TikTok)', oNhap('video', { type: 'url', maxlength: 300, placeholder: 'https://www.youtube.com/watch?v=… (để trống: không có video)' })),
+      el('div', { class: 'bo-truong' }, el('span', { text: 'Phong cách' }), oPhongCach(), el('small', { text: 'Khách lọc bộ ảnh theo phong cách ở trang Sản phẩm. Chọn được nhiều phong cách.' })),
+      truong('Phim cưới', oNhap('video', { type: 'text', maxlength: 300, placeholder: 'Tải video lên ở tab "Sửa trang web" (mục Phim cưới), hoặc dán link Facebook / TikTok' })),
       truong('Câu chuyện', oNhap('loi', { maxlength: 3000 }, 4), 'Hiện ở đầu trang bộ ảnh và trên thẻ ở mục Sản phẩm.'),
       truong('Kể thêm', oNhap('bai', { maxlength: 8000 }, 5), 'Không bắt buộc. Mỗi đoạn cách nhau một dòng trống. Viết thật về ngày cưới giúp Google tìm thấy trang.')),
     el('div', { class: 'ad-khoi' },
@@ -617,7 +717,7 @@ async function luuBo() {
   if (!ten) { X.bao('Nhập tên bộ ảnh.', true); return; }
   if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(id) || id === 'mau') { X.bao('Mã chỉ gồm chữ thường không dấu, số và dấu gạch (VD: tu-thoi-hong-phuc).', true); return; }
   if (E.moi && (S.bo.some((b) => b.id === id) || [...S.tep.keys()].some((p) => p.startsWith(`anh/chu-de/${id}/`)))) { X.bao('Đã có bộ ảnh mã "' + id + '": đặt mã khác.', true); return; }
-  if ((E.video || '').trim() && !laVideo(E.video.trim())) { X.bao('Link phim cưới phải là link video YouTube, Facebook hoặc TikTok (hoặc tệp .mp4).', true); return; }
+  if ((E.video || '').trim() && !laVideo(E.video.trim())) { X.bao('Phim cưới: tải tệp video lên ở tab "Sửa trang web", hoặc dán link video Facebook / TikTok.', true); return; }
   if (E.anh.length < IT_NHAT) { X.bao('Bộ ảnh cần ít nhất ' + IT_NHAT + ' ảnh.', true); return; }
   if (!E.anh.some((a) => a.w >= a.h)) { X.bao('Bộ ảnh cần ít nhất một ảnh ngang (làm ảnh bìa).', true); return; }
   if (E.ngay.trim() && !/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(E.ngay.trim())) { X.bao('Ngày đăng viết dạng ngày/tháng/năm, VD 24/9/2026.', true); return; }
@@ -635,6 +735,8 @@ async function luuBo() {
   const du = { ...E.goc, id, ten, nguon: E.nguon.trim(), ngay: E.ngay.trim(), loi: E.loi.trim(), bai: E.bai.trim(), dia_diem: E.dia_diem.trim() };
   if (!du.bai) delete du.bai;
   if (!du.dia_diem) delete du.dia_diem;
+  du.phong_cach = [...(E.phong_cach || [])];
+  if (!du.phong_cach.length) delete du.phong_cach;
   du.video = (E.video || '').trim();
   if (!du.video) delete du.video;
   du.anh = E.anh.map((a) => [a.ten, a.w, a.h]);
@@ -642,7 +744,7 @@ async function luuBo() {
   const moiSac = E.anh.filter((a) => a.moi).map((a) => a.moi.sac);
   if ((E.moi || !du.sac) && moiSac.length) du.sac = chuanSac(moiSac);
   const json = {};
-  for (const k of ['id', 'ten', 'nguon', 'ngay', 'loi', 'bai', 'dia_diem', 'video', 'chinh', 'nhan']) if (k in du) json[k] = du[k];
+  for (const k of ['id', 'ten', 'nguon', 'ngay', 'loi', 'bai', 'dia_diem', 'video', 'phong_cach', 'chinh', 'nhan']) if (k in du) json[k] = du[k];
   for (const k of Object.keys(du)) if (!(k in json) && !['anh', 'sac', 'so_cuoi'].includes(k)) json[k] = du[k];
   json.anh = du.anh; if (du.sac) json.sac = du.sac; json.so_cuoi = du.so_cuoi;
   thay.push({ p: thu + 'chu-de.json', sua: () => JSON.stringify(json, null, 1) });

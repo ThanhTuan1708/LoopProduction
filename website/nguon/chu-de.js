@@ -20,12 +20,21 @@
   };
   var tim = function (id) { for (var i = 0; i < D.ds.length; i++) if (D.ds[i].id === id) return D.ds[i]; return null; };
 
-  /* chọn chủ đề */
+  /* chọn chủ đề (cách chọn do admin đặt ở tab "Chủ đề web"): ?chu-de=<mã> luôn thắng (xem thử) */
   var ep = /[?&]chu-de=([\w-]+)/.exec(location.search), cu = doc(), cd = ep && tim(ep[1]);
-  if (!cd && cu && tim(cu.id) && bay - cu.t >= 0 && bay - cu.t < D.phut * 60000) cd = tim(cu.id);   // vẫn trong lượt cũ
+  var kho = D.ds;                                       // các chủ đề được dùng
+  if (D.che_do === 'chon' && D.chon && D.chon.length) kho = D.ds.filter(function (c) { return D.chon.indexOf(c.id) >= 0; }) ;
+  if (!kho.length) kho = D.ds;
+  var trongKho = function (id) { for (var i = 0; i < kho.length; i++) if (kho[i].id === id) return kho[i]; return null; };
+  if (!cd && D.che_do === 'co-dinh') cd = tim(D.co_dinh);
+  if (!cd && D.che_do === 'theo-ngay') {                // mỗi ngày một chủ đề, lần lượt (ai vào trong ngày cũng thấy giống nhau)
+    var d = new Date(), ngay = Math.floor((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())) / 86400000);
+    cd = kho[ngay % kho.length];
+  }
+  if (!cd && cu && trongKho(cu.id) && bay - cu.t >= 0 && bay - cu.t < D.phut * 60000) cd = trongKho(cu.id);   // vẫn trong lượt cũ
   if (!cd) {
-    var con = D.ds.filter(function (c) { return !cu || c.id !== cu.id; });
-    if (!con.length) con = D.ds;
+    var con = kho.filter(function (c) { return !cu || c.id !== cu.id; });
+    if (!con.length) con = kho;
     cd = con[Math.floor(Math.random() * con.length)];
   }
   ghi({ id: cd.id, t: bay });

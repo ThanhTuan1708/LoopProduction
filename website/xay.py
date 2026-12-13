@@ -35,8 +35,10 @@ def gan_tam(html):
         return the[:-1] + ' style="object-position:%d%% %d%%">' % tuple(t[:2]) if t else the
     return re.sub(r'<img\b[^>]*?\ssrc="/(anh/[^"]+?)(?:-nho)?\.jpg"[^>]*>', thay, html)
 
-MENU_TRAI = [("gioi-thieu", "Giới thiệu"), ("san-pham", "Sản phẩm"), ("dich-vu", "Dịch vụ")]
-MENU_PHAI = [("video", "Video"), ("bang-gia", "Bảng giá"), ("anh-cuoi", "Ảnh cưới"), ("lien-he", "Liên hệ")]
+MENU_TRAI = [("san-pham", "Sản phẩm"), ("dich-vu", "Dịch vụ"), ("vay-cuoi", 'Váy cưới<small class="sap-co">Sắp có</small>')]
+MENU_PHAI = [("bang-gia", "Bảng giá"), ("anh-cuoi", "Ảnh cưới"), ("lien-he", "Liên hệ")]
+# trang đã bỏ -> chuyển hướng (link cũ, Google): {đường dẫn cũ: (đường dẫn mới, tên trang mới)}
+CHUYEN = {"album": ("/san-pham/", "Sản phẩm"), "gioi-thieu": ("/", "Trang chủ"), "video": ("/san-pham/#video", "Sản phẩm")}
 SP = "san-pham"            # trang Sản phẩm (bộ ảnh + video), trước đây là /album/
 
 # ---------- SEO ----------
@@ -94,8 +96,13 @@ GIA_LAP_LICH = True  # chữ ưu đãi khi chưa có admin (admin sửa trong tr
 # ---------- CHỦ ĐỀ ẢNH ----------
 # Mỗi bộ ảnh trong anh/chu-de/<mã>/ (tạo bằng lam_chu_de.py) là một chủ đề: ảnh toàn trang + màu lấy từ ảnh.
 # Mỗi lượt vào web chọn ngẫu nhiên một chủ đề, giữ nguyên khi chuyển trang; rời web quá số phút dưới đây thì lượt sau đổi chủ đề.
-DOI_CHU_DE_SAU_PHUT = 30
-GIU_BO_MAU = True          # True: bộ ảnh mẫu trong anh/ (màu xanh lá gốc) cũng là một chủ đề; False: chỉ dùng anh/chu-de/
+# cách chọn chủ đề (admin chỉnh ở tab "Chủ đề web"): che_do = ngau-nhien | chon (ngẫu nhiên trong các bộ đã chọn) | theo-ngay | co-dinh
+CD_CAI = {"che_do": "ngau-nhien", "chon": [], "co_dinh": "", "phut": 30, "giu_mau": True}
+if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), "nguon", "chu-de-cai-dat.json")):
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "nguon", "chu-de-cai-dat.json"), encoding="utf-8") as _f:
+        CD_CAI.update(json.load(_f))
+DOI_CHU_DE_SAU_PHUT = max(1, int(CD_CAI.get("phut") or 30))
+GIU_BO_MAU = bool(CD_CAI.get("giu_mau", True))   # True: bộ ảnh mẫu trong anh/ (màu xanh lá gốc) cũng là một chủ đề
 SAC_GOC = 141              # sắc của màu xanh lá gốc #295338 (độ): các chủ đề khác chọn màu tránh xa màu này
 
 
@@ -385,7 +392,15 @@ def ghi_chu_de_js(ds):
     """chu-de.js = dữ liệu chủ đề + mã chạy trong nguon/chu-de.js."""
     with open(os.path.join(N, "chu-de.js"), encoding="utf-8") as f:
         ma = f.read()
-    du_lieu = json.dumps({"phut": DOI_CHU_DE_SAU_PHUT, "ds": ds}, ensure_ascii=False, separators=(",", ":"))
+    ma_co = {c["id"] for c in ds}
+    che_do = CD_CAI.get("che_do") if CD_CAI.get("che_do") in ("ngau-nhien", "chon", "theo-ngay", "co-dinh") else "ngau-nhien"
+    chon = [m for m in CD_CAI.get("chon", []) if m in ma_co]
+    co_dinh = CD_CAI.get("co_dinh") if CD_CAI.get("co_dinh") in ma_co else ""
+    if (che_do == "chon" and not chon) or (che_do == "co-dinh" and not co_dinh):
+        che_do = "ngau-nhien"
+    du_lieu = json.dumps({"phut": DOI_CHU_DE_SAU_PHUT, "che_do": che_do, "chon": chon, "co_dinh": co_dinh, "ds": ds},
+                         ensure_ascii=False, separators=(",", ":"))
+    print("chọn chủ đề: %s%s" % (che_do, (" " + ", ".join(chon)) if che_do == "chon" else (" " + co_dinh) if che_do == "co-dinh" else ""))
     with open(os.path.join(GOC, "chu-de.js"), "w", encoding="utf-8", newline="\n") as f:
         f.write("/* Tệp do xay.py dựng: KHÔNG sửa tay (sửa nguon/chu-de.js, anh/chu-de/). */\nwindow.LOOP_CHU_DE=" + du_lieu.replace("</", "<\\/") + ";\n" + ma)
 
@@ -412,7 +427,7 @@ def gan_vi_tri(h):
 def sua_duong(h):
     """Khối lấy từ trang một-trang cũ: đường dẫn tương đối / neo # -> đường dẫn trang mới."""
     h = re.sub(r'(src|href|data-dt)="anh/', r'\1="/anh/', h)
-    for neo, trang in (("#gioi-thieu", "/gioi-thieu/"), ("#album", "/san-pham/"), ("#gallery", "/san-pham/"),
+    for neo, trang in (("#gioi-thieu", "/#gioi-thieu"), ("#album", "/san-pham/"), ("#gallery", "/san-pham/"),
                        ("#dich-vu", "/dich-vu/"), ("#bang-gia", "/bang-gia/"), ("#anh-cuoi", "/anh-cuoi/"),
                        ("#lien-he", "/lien-he/")):
         h = h.replace('href="%s"' % neo, 'href="%s"' % trang)
@@ -448,8 +463,8 @@ def chan_trang():
   <div>{dc}<b>Điện thoại / Zalo</b>: <a href="tel:{CHI_NHANH[0]["dt"]}">{dt_dep(CHI_NHANH[0]["dt"])}</a><br>
     <b>Facebook</b>: <a href="{FACEBOOK}" target="_blank" rel="noopener">fb.com/loopproduction.vn</a><br>
     <b>TikTok</b>: <a href="{TIKTOK}" target="_blank" rel="noopener">@loopproduction.vn</a></div>
-  <div class="cot"><a href="/gioi-thieu/">Giới thiệu</a><a href="/san-pham/">Sản phẩm</a><a href="/dich-vu/">Dịch vụ</a><a href="/dat-lich/">Đặt lịch</a></div>
-  <div class="cot"><a href="/bang-gia/">Bảng giá</a><a href="/anh-cuoi/">Ảnh cưới</a><a href="/lien-he/">Liên hệ</a><a href="/video/">Video</a><a href="/bai-viet/">Bài viết</a></div>
+  <div class="cot"><a href="/san-pham/">Sản phẩm</a><a href="/dich-vu/">Dịch vụ</a><a href="/vay-cuoi/">Váy cưới</a><a href="/dat-lich/">Đặt lịch</a></div>
+  <div class="cot"><a href="/bang-gia/">Bảng giá</a><a href="/anh-cuoi/">Ảnh cưới</a><a href="/lien-he/">Liên hệ</a><a href="/bai-viet/">Bài viết</a></div>
   <div class="ban-quyen">{e(CAI_DAT["ban_quyen"])}</div>
 </footer>
 """
@@ -551,7 +566,7 @@ def ta(x):
     return x if isinstance(x, tuple) else (x, "")
 
 
-def the_dam_cuoi(cac, tieu, phu, bo=None, id_=""):
+def the_dam_cuoi(cac, tieu, phu, bo=None, id_="", loc=""):
     """Khối thẻ dẫn sang trang từng đám cưới (mới nhất trước). tieu / phu: chữ hoặc chu(...)."""
     (tieu, at_t), (phu, at_p) = ta(tieu), ta(phu)
     the = ""
@@ -560,14 +575,14 @@ def the_dam_cuoi(cac, tieu, phu, bo=None, id_=""):
             continue
         b = anh_bia(cd)
         the += f"""
-    <a class="dc hien-dan" href="/san-pham/{cd['id']}/" data-bo="{cd['id']}"><div class="o-anh"><img src="/anh/chu-de/{cd['id']}/{b[0]}-nho.jpg" alt="Phóng sự cưới {e(cd['ten'])}" loading="lazy" decoding="async" width="{b[1]}" height="{b[2]}"></div>
+    <a class="dc hien-dan" href="/san-pham/{cd['id']}/" data-bo="{cd['id']}" data-pc="{' '.join(cd.get('phong_cach', []))}"><div class="o-anh">{('<div class="pc-nhom">' + nhan_pc(cd) + '</div>') if cd.get('phong_cach') else ''}<img src="/anh/chu-de/{cd['id']}/{b[0]}-nho.jpg" alt="Phóng sự cưới {e(cd['ten'])}" loading="lazy" decoding="async" width="{b[1]}" height="{b[2]}"></div>
       <h3>{e(cd['ten'])}</h3><p>{e(rut_gon(cd.get('loi', ''), 110))}</p><span>Xem album {len(cd['anh'])} ảnh</span></a>"""
     if not the:
         return ""
     return f"""<section class="dam-cuoi"{f' id="{id_}"' if id_ else ""}>
   <h2 class="tieu hien-dan"{at_t}>{tieu}</h2>
   <p class="phu-de hien-dan"{at_p}>{phu}</p>
-  <div class="luoi-dc">{the}
+  {loc}<div class="luoi-dc">{the}
   </div>
 </section>
 """
@@ -588,6 +603,8 @@ def trang_dam_cuoi(cd, cac):
     doan = ("<p%s>%s</p>" % (jt(tep_cd, "loi"), e(" ".join(loi.split())))) if loi else ""
     doan += "".join("<p%s>%s</p>" % (jt(tep_cd, "bai#%d" % i), e(" ".join(x.split())))
                     for i, x in enumerate(cd.get("bai", "").split("\n\n")) if x.strip())
+    if cd.get("phong_cach"):
+        doan += '<p class="pc-bo">Phong cách: %s</p>' % nhan_pc(cd, lien_ket=True)
     if cd.get("dia_diem"):
         doan += '<p class="dia-diem"><b>Địa điểm</b>: <span%s>%s</span></p>' % (jt(tep_cd, "dia_diem"), e(cd["dia_diem"]))
     if cd.get("nguon"):
@@ -614,12 +631,12 @@ def trang_dam_cuoi(cd, cac):
     {doan}
   </div>
 </section>
-""" + phim + f"""<section class="tat-ca" id="tat-ca">
+""" + f"""<section class="tat-ca" id="tat-ca">
   <h2 class="tieu hien-dan"{a2}>{t2}</h2>
   <p class="phu-de hien-dan"{a3}>{t3}</p>
   <div class="luoi-tat" data-co-dinh>{luoi}</div>
 </section>
-""" + the_dam_cuoi(cac, chu("dc_khac_tieu"), chu("dc_khac_phu"), bo=ma))
+""" + phim + the_dam_cuoi(cac, chu("dc_khac_tieu"), chu("dc_khac_phu"), bo=ma))
     studio = {"@type": "Organization", "@id": tuyet("/#studio"), "name": TEN_STUDIO, "url": tuyet("/")}
     bo_anh = {"@context": "https://schema.org", "@type": "ImageGallery", "name": "Phóng sự cưới " + ten,
               "description": loi or "Album phóng sự cưới " + ten, "url": tuyet(duong), "inLanguage": "vi",
@@ -680,9 +697,6 @@ def trang_bai(bv, cd):
             a, w, h = hinh[i]
             than_bai += (f'\n    <figure class="{"doc" if h > w else "ngang"}"><a href="/anh/chu-de/{ma}/{a}.jpg" data-w="{w}" data-h="{h}">'
                          f'<img src="/anh/chu-de/{ma}/{a}-nho.jpg" alt="{e(h2)} – {e(cd["ten"])} – Loop Production" loading="lazy" decoding="async" width="{w}" height="{h}"></a></figure>')
-        if i == 1 and bv.get("youtube"):
-            than_bai += (f'\n    <div class="vd bai-vd"><iframe src="https://www.youtube-nocookie.com/embed/{e(bv["youtube"])}?rel=0" title="Phim cưới {e(cd["ten"])}" loading="lazy" '
-                         'allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>')
         than_bai += "</div>"
     than = (banner(e(bv["tieu"]), "", "chu-de/%s/%s" % (ma, b[0]), "bai-viet", vet=[("Bài viết", "/bai-viet/")], j_tieu=jt(tb, "%d.tieu" % so))
             + f"""<article class="bai">
@@ -727,25 +741,68 @@ def ban_do():
 
 
 # ---------- VIDEO & CONTENT (trang Sản phẩm) ----------
-# Video riêng hiện ở mục Video: link TikTok / Facebook / YouTube. Admin thêm / xoá trong /admin/ (Firebase);
+# Video riêng hiện ở mục Video: link TikTok / Facebook (không dùng YouTube). Admin thêm / xoá trong /admin/ (Firebase);
 # danh sách dưới đây là video cố định trong HTML (để trống cũng được: mục Content vẫn hiện kênh TikTok + Facebook).
 VIDEO = doc_json("nguon/video.json")
+PC_TEP = "nguon/phong-cach.json"
+PHONG_CACH = doc_json(PC_TEP)        # phong cách đám cưới để khách lọc bộ ảnh: [{id, ten, mo}]; mỗi bộ ảnh ghi "phong_cach": [id]
 
 
-def video_content(chi_video=False, h1=False):
-    du = json.dumps(VIDEO, ensure_ascii=False).replace("</", "<\\/")
-    the = "h1" if h1 else "h2"
-    vt, vp = chu("video_tieu_trang_video" if h1 == "trang-video" else "video_tieu"), chu("video_phu")
-    the = "h1" if h1 is True else "h2"
+def ten_ngan(pc):
+    return pc["ten"].split("·")[0].strip()
+
+
+def nhan_pc(cd, lien_ket=False):
+    """Nhãn phong cách của một bộ ảnh."""
+    ds = [(i, pc) for i, pc in enumerate(PHONG_CACH) if pc["id"] in cd.get("phong_cach", [])]
+    if lien_ket:
+        return "".join(f'<a class="pc-nhan" href="/san-pham/#pc={pc["id"]}">{e(ten_ngan(pc))}</a>' for i, pc in ds)
+    return "".join(f'<i class="pc-nhan">{e(ten_ngan(pc))}</i>' for i, pc in ds)
+
+
+def chon_phong_cach(cac):
+    """Trang Sản phẩm: 3 thẻ lớn "chọn phong cách" + thanh lọc (chung.js lọc thẻ bộ ảnh theo data-pc)."""
+    ds = thu_tu_hien(cac)
+    the = ""
+    for i, pc in enumerate(PHONG_CACH):
+        bo = [cd for cd in ds if pc["id"] in cd.get("phong_cach", [])]
+        if not bo:
+            continue
+        b = anh_bia(bo[0])
+        the += f"""
+    <button type="button" class="pc-the hien-dan" data-pc="{pc['id']}" aria-pressed="false">
+      <img src="/anh/chu-de/{bo[0]['id']}/{b[0]}-nho.jpg" alt="" loading="lazy" decoding="async" width="{b[1]}" height="{b[2]}">
+      <span class="pc-chu"><span class="pc-so">{len(bo)} bộ ảnh</span><b{jt(PC_TEP, "%d.ten" % i)}>{e(pc['ten'])}</b><span class="pc-mo"{jt(PC_TEP, "%d.mo" % i)}>{e(pc['mo'])}</span><span class="pc-xem">Xem phong cách này</span></span>
+    </button>"""
+    if not the:
+        return "", ""
+    (t1, a1), (t2, a2) = chu("pc_tieu"), chu("pc_phu")
+    loc = f'<button type="button" data-pc="" aria-pressed="true">Tất cả <i>{len(ds)}</i></button>' + "".join(
+        f'<button type="button" data-pc="{pc["id"]}" aria-pressed="false">{e(ten_ngan(pc))} <i>{sum(pc["id"] in cd.get("phong_cach", []) for cd in ds)}</i></button>'
+        for pc in PHONG_CACH if any(pc["id"] in cd.get("phong_cach", []) for cd in ds))
+    return (f"""<section class="pc" id="phong-cach">
+  <h2 class="tieu hien-dan"{a1}>{t1}</h2>
+  <p class="phu-de hien-dan"{a2}>{t2}</p>
+  <div class="pc-luoi">{the}
+  </div>
+</section>
+""", f'<div class="pc-loc" role="toolbar" aria-label="Lọc bộ ảnh theo phong cách">{loc}</div>')
+
+
+def video_content(chi_video=False):
+    """Video TikTok / Facebook (nguon/video.json + video admin thêm). Không dùng video YouTube."""
+    du = json.dumps([v for v in VIDEO if not re.search(r"youtu\.?be", v["url"])], ensure_ascii=False).replace("</", "<\\/")
+    vt, vp = chu("video_tieu"), chu("video_phu")
+    the = "h2"
     vd = f"""<section class="video" id="video">
   <{the} class="tieu hien-dan"{vt[1]}>{vt[0]}</{the}>
   <p class="phu-de hien-dan"{vp[1]}>{vp[0]}</p>
   <div class="vd-tab" role="tablist" aria-label="Nguồn video">
-    <button type="button" role="tab" data-nhom="youtube" aria-selected="true">Phim cưới · YouTube</button><button type="button" role="tab" data-nhom="tiktok" aria-selected="false">TikTok</button><button type="button" role="tab" data-nhom="facebook" aria-selected="false">Facebook</button>
+    <button type="button" role="tab" data-nhom="tiktok" aria-selected="true">TikTok</button><button type="button" role="tab" data-nhom="facebook" aria-selected="false">Facebook</button>
   </div>
   <div class="ds-video" id="dsVideo" data-video='{e(du)}'></div>
   <div class="giua"><button class="nut" type="button" id="themVideo">Xem thêm video</button></div>
-  <p class="vd-kenh">Xem toàn bộ trên <a href="{YOUTUBE}" target="_blank" rel="noopener">YouTube</a> · <a href="{TIKTOK}" target="_blank" rel="noopener">TikTok</a> · <a href="{FACEBOOK}" target="_blank" rel="noopener">Facebook</a></p>
+  <p class="vd-kenh">Xem toàn bộ trên <a href="{TIKTOK}" target="_blank" rel="noopener">TikTok</a> · <a href="{FACEBOOK}" target="_blank" rel="noopener">Facebook</a></p>
 </section>
 """
     if chi_video:
@@ -908,7 +965,7 @@ def trang_admin(anh_le_ds=(), cac_trang=()):
   </section>
 
   <section id="bang" hidden>
-    <nav class="ad-tab"><button type="button" data-tab="web" class="dang">Sửa trang web</button><button type="button" data-tab="yc">Yêu cầu đặt lịch<b id="demYc"></b></button><button type="button" data-tab="lich">Lịch &amp; ưu đãi</button><button type="button" data-tab="video">Video</button><button type="button" data-tab="bo">Bộ ảnh cưới</button><button type="button" data-tab="le">Ảnh của trang</button></nav>
+    <nav class="ad-tab"><button type="button" data-tab="web" class="dang">Sửa trang web</button><button type="button" data-tab="yc">Yêu cầu đặt lịch<b id="demYc"></b></button><button type="button" data-tab="lich">Lịch &amp; ưu đãi</button><button type="button" data-tab="video">Video</button><button type="button" data-tab="bo">Bộ ảnh cưới</button><button type="button" data-tab="cd">Chủ đề web</button><button type="button" data-tab="le">Ảnh của trang</button></nav>
 
     <div id="ghKhung">
       <div class="ad-khoi gh-ket-noi" id="ghKetNoi" hidden>
@@ -929,6 +986,7 @@ def trang_admin(anh_le_ds=(), cac_trang=()):
 
     <div id="tab-web"><p class="trong">Đang tải…</p></div>
     <div id="tab-bo" hidden><p class="trong">Đang tải…</p></div>
+    <div id="tab-cd" hidden><p class="trong">Đang tải…</p></div>
     <div id="tab-le" hidden><p class="trong">Đang tải…</p></div>
     <dialog class="ad-hop-thoai" id="adHopThoai"></dialog>
 
@@ -972,7 +1030,7 @@ def trang_admin(anh_le_ds=(), cac_trang=()):
       <div class="ad-khoi">
         <h3>Thêm video vào trang Sản phẩm</h3>
         <form id="formVd">
-          <input type="url" name="url" placeholder="Link video TikTok / Facebook / YouTube" required>
+          <input type="url" name="url" placeholder="Link video TikTok / Facebook" required>
           <input name="ten" maxlength="100" placeholder="Tên hiện dưới video (VD: Phim cưới Huy &amp; Bảo Trâm)">
           <button class="ad-nut" type="submit">Thêm video</button>
         </form>
@@ -1073,7 +1131,7 @@ def main():
         pass
     gan_ma_nguon()
     k = {t: sua_duong(doc(t)) for t in ("bia", "gioi-thieu", "chuyen", "noi-bat", "gallery", "dich-vu", "bang-gia", "anh-cuoi", "dat",
-                                        "lien-he", "dich-vu-chi-tiet", "buoc-gioi-thieu", "buoc-anh-cuoi", "buoc-dat-lich",
+                                        "lien-he", "dich-vu-chi-tiet", "buoc-anh-cuoi", "buoc-dat-lich", "vay-cuoi",
                                         "cta-trang-chu", "cta-dich-vu")}
     co_anh = json.load(open(os.path.join(GOC, "anh", "co_anh.json")))
     DAT_KHOI[0] = k["dat"]
@@ -1103,29 +1161,27 @@ def main():
                  k["bia"] + them_truoc_dong(re.sub(   # trang chủ: tiêu đề này là H1 (hiện ra, có từ khoá)
                      r'<h2 data-s="[^"]*" class="chu-ky">Loop Production</h2>',
                      '<h1 class="chu-ky">Loop Production<small>Phóng sự cưới · Chụp ảnh &amp; quay phim cưới TP.HCM</small></h1>', k["gioi-thieu"], 1), "")
-                 .replace("</p>\n  </div>", "</p>\n    " + nut("Về Loop Production", "/gioi-thieu/").replace('class="giua hien-dan"', 'class="giua"') + "\n  </div>", 1)
                  + k["chuyen"]
                  + them_truoc_dong(k["noi-bat"], nut("Xem tất cả sản phẩm", "/san-pham/"))
-                 + video_content(chi_video=True).replace('<p class="vd-kenh">', '<div class="giua"><a class="nut" href="/video/">Trang video của Loop</a></div>\n  <p class="vd-kenh">', 1)
+                 + video_content(chi_video=True).replace('<p class="vd-kenh">', '<div class="giua"><a class="nut" href="/san-pham/#video">Xem thêm ở trang Sản phẩm</a></div>\n  <p class="vd-kenh">', 1)
                  + k["dich-vu"]
                  + k["cta-trang-chu"]
                  + them_truoc_dong(k["anh-cuoi"].split('<form class="mo-album')[0] + "</section>\n", nut("Mở album ảnh cưới", "/anh-cuoi/"))
                  + k["dat"] + k["lien-he"] + ban_do(),
                  {"anh_sm": [ANH_CHIA_SE] + ANH_DN})
 
-    # ---------- Giới thiệu ----------
-    TRANG["gioi-thieu"] = (*td("gioi-thieu"), banner_tr("gioi-thieu") + k["gioi-thieu"] + k["chuyen"] + k["buoc-gioi-thieu"] + k["dat"])
+    # ---------- Váy cưới: tính năng sắp ra mắt ----------
+    TRANG["vay-cuoi"] = (*td("vay-cuoi"), banner_tr("vay-cuoi") + k["vay-cuoi"])
 
     # ---------- Sản phẩm: bộ ảnh cưới + video + content Facebook / TikTok (trước đây /album/) ----------
+    pc_khoi, pc_loc = chon_phong_cach(dam_cuoi)
     TRANG[SP] = (*td(SP),
         banner_tr(SP)
-        + """<nav class="muc-sp" aria-label="Mục trong trang"><a href="#bo-anh">Bộ ảnh cưới</a><a href="#video">Video</a><a href="#content">Content TikTok &amp; Facebook</a></nav>
-""" + the_dam_cuoi(dam_cuoi, chu("bo_anh_tieu"), chu("bo_anh_phu", so_bo=so_bo), id_="bo-anh")
+        + """<nav class="muc-sp" aria-label="Mục trong trang"><a href="#phong-cach">Phong cách</a><a href="#bo-anh">Bộ ảnh cưới</a><a href="#video">Video</a><a href="#content">Content TikTok &amp; Facebook</a></nav>
+""" + pc_khoi + the_dam_cuoi(dam_cuoi, chu("bo_anh_tieu"), chu("bo_anh_phu", so_bo=so_bo), id_="bo-anh", loc=pc_loc)
         + video_content(),
         {"anh_sm": list(ANH_DN), "cuoi": video_fb_js()})
 
-    # ---------- Video: YouTube / TikTok / Facebook + content ----------
-    TRANG["video"] = (*td("video"), banner_tr("video") + video_content(h1="trang-video"), {"cuoi": video_fb_js()})
 
     # ---------- Mỗi đám cưới một trang: /san-pham/<mã>/ ----------
     for cd in dam_cuoi:
@@ -1200,13 +1256,14 @@ def main():
                 except OSError:
                     pass
                 print("đã xoá /%s/%s/" % (thu_muc, ma))
-    # /album/ đổi thành /san-pham/: trang cũ chuyển hướng (Google không đưa trang cũ vào kết quả)
-    ghi(os.path.join("album", "index.html"), """<!DOCTYPE html>
-<html lang="vi"><head><meta charset="utf-8"><title>Sản phẩm · Loop Production</title>
+    # trang đã bỏ (/album/, /gioi-thieu/, /video/): chuyển hướng (link cũ vẫn dùng được, Google không đưa trang cũ vào kết quả)
+    for cu_, (moi_, ten_) in CHUYEN.items():
+        ghi(os.path.join(cu_, "index.html"), """<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><title>%s · Loop Production</title>
 <meta name="robots" content="noindex"><link rel="canonical" href="%s">
-<meta http-equiv="refresh" content="0; url=/san-pham/"></head>
-<body><p>Trang Album đã chuyển sang <a href="/san-pham/">Sản phẩm</a>.</p></body></html>
-""" % tuyet("/san-pham/"))
+<meta http-equiv="refresh" content="0; url=%s"></head>
+<body><p>Trang này đã chuyển sang <a href="%s">%s</a>.</p></body></html>
+""" % (ten_, tuyet(moi_.split("#")[0]), moi_, moi_, ten_))
 
     # trang 404 (Google không đưa vào kết quả tìm kiếm)
     cac_trang = [{"slug": s_, "ten": re.sub(r"\s*·\s*Loop Production$", "", html_lib.unescape(v[0]))} for s_, v in TRANG.items()]

@@ -85,8 +85,8 @@ async function chay() {
   /* ---------- tab ---------- */
   document.querySelectorAll('.ad-tab button').forEach((b) => (b.onclick = () => {
     document.querySelectorAll('.ad-tab button').forEach((x) => x.classList.toggle('dang', x === b));
-    ['web', 'yc', 'lich', 'video', 'bo', 'le'].forEach((t) => ($('tab-' + t).hidden = t !== b.dataset.tab));
-    const anh = b.dataset.tab === 'bo' || b.dataset.tab === 'le';
+    ['web', 'yc', 'lich', 'video', 'bo', 'cd', 'le'].forEach((t) => ($('tab-' + t).hidden = t !== b.dataset.tab));
+    const anh = ['bo', 'cd', 'le'].includes(b.dataset.tab);
     $('ghKhung').hidden = !anh && b.dataset.tab !== 'web';
     document.body.classList.toggle('ad-rong', b.dataset.tab === 'web');
     if (anh) moAnh(b.dataset.tab);
@@ -243,7 +243,7 @@ async function chay() {
   $('formVd').addEventListener('submit', (ev) => {
     ev.preventDefault();
     const f = ev.target, url = f.url.value.trim();
-    if (!/^https:\/\/([\w-]+\.)*(tiktok\.com|facebook\.com|fb\.watch|youtube\.com|youtu\.be)\//.test(url)) { bao('Link cần là video TikTok, Facebook hoặc YouTube (bắt đầu bằng https://).', true); return; }
+    if (!/^https:\/\/([\w-]+\.)*(tiktok\.com|facebook\.com|fb\.watch)\//.test(url)) { bao('Link cần là video TikTok hoặc Facebook (bắt đầu bằng https://). Web không dùng video YouTube.', true); return; }
     luuVideo([{ url, ten: f.ten.value.trim().slice(0, 100) }, ...VD], 'Đã thêm video (hiện đầu tiên ở trang Sản phẩm)');
     f.reset();
   });
@@ -255,6 +255,6 @@ async function chay() {
         el('button', { class: 'ad-nut phu', disabled: i === 0, 'aria-label': 'Lên trên', onclick: () => { const d = [...VD]; [d[i - 1], d[i]] = [d[i], d[i - 1]]; luuVideo(d); }, text: '↑' }),
         el('button', { class: 'ad-nut phu', disabled: i === VD.length - 1, 'aria-label': 'Xuống dưới', onclick: () => { const d = [...VD]; [d[i + 1], d[i]] = [d[i], d[i + 1]]; luuVideo(d); }, text: '↓' }),
         el('button', { class: 'ad-nut xoa', onclick: () => { if (confirm('Xoá video "' + (v.ten || v.url) + '" khỏi trang Sản phẩm?')) luuVideo(VD.filter((_, j) => j !== i), 'Đã xoá video'); }, text: 'Xoá' }))))
-      : [el('li', { class: 'trong', text: 'Chưa có video. Dán link video TikTok / Facebook / YouTube ở trên để thêm.' })]));
+      : [el('li', { class: 'trong', text: 'Chưa có video. Dán link video TikTok / Facebook ở trên để thêm.' })]));
   }
 }

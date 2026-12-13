@@ -1,6 +1,6 @@
 # Trang web studio Loop Production
 
-Trang tĩnh NHIỀU TRANG (mỗi mục menu một trang, như haydaymedia.vn): `/`, `/gioi-thieu/`, `/san-pham/`, `/dich-vu/`,
+Trang tĩnh NHIỀU TRANG (mỗi mục menu một trang, như haydaymedia.vn): `/`, `/san-pham/`, `/dich-vu/`, `/vay-cuoi/` (Váy cưới: sắp ra mắt),
 `/bang-gia/`, `/anh-cuoi/`, `/lien-he/`, `/dat-lich/` (+ `/admin/` quản trị) (mỗi trang con là thư mục có `index.html`, máy chủ web nào cũng phục vụ được).
 Thường chạy cùng máy chủ trang khách (`TRANG/may_chu.py` phục vụ trang này ở `/`, trang khách ở `/k/…`, `/c/…`).
 
@@ -10,7 +10,7 @@ Thường chạy cùng máy chủ trang khách (`TRANG/may_chu.py` phục vụ t
   - `nguon/*.html`: `xay.py` (`gan_ma_nguon`) tự gắn `data-s="<tệp>-<số>"` cho mọi đoạn chữ và số cho `data-l` (mục thêm / xoá được: viết `data-l` không số
     vào thẻ mới là đủ). Mã không bao giờ đổi; đừng xoá. Số điện thoại / mạng xã hội trong khối viết `{{DT}}`, `{{DT_DEP}}`, `{{ZALO}}`, `{{FACEBOOK}}`, `{{TIKTOK}}`.
   - `nguon/trang.json`: tiêu đề + mô tả Google, banner từng trang (`trang`), tiêu đề các khối tự dựng (`chu`, `{so_bo}` = số bộ ảnh). `nguon/cai-dat.json`: điện thoại,
-    mạng xã hội, chi nhánh, dòng bản quyền. `nguon/video.json`: video cố định. `nguon/thu-tu-bo-anh.json`: thứ tự hiện các bộ ảnh cưới (`thu_tu_hien()`; `[]` = mới nhất trước). Chữ từ JSON có `data-jh` / `data-j` (đoạn bài viết: `data-jl`).
+    mạng xã hội, chi nhánh, dòng bản quyền. `nguon/video.json`: video TikTok / Facebook cố định (không dùng YouTube). `nguon/phong-cach.json`: phong cách để khách lọc bộ ảnh ở trang Sản phẩm (`chon_phong_cach()`; mỗi bộ ghi `phong_cach` trong `chu-de.json`). `nguon/chu-de-cai-dat.json`: cách chọn chủ đề (`che_do`: ngau-nhien / chon / theo-ngay / co-dinh, `phut`, `giu_mau`). `/gioi-thieu/`, `/video/`, `/album/` chỉ còn là trang chuyển hướng (`CHUYEN`). `nguon/thu-tu-bo-anh.json`: thứ tự hiện các bộ ảnh cưới (`thu_tu_hien()`; `[]` = mới nhất trước). Chữ từ JSON có `data-jh` / `data-j` (đoạn bài viết: `data-jl`).
 - Đầu trang / menu / chân trang: `xay.py` (dau_trang, chan_trang). CSS chung: `chung.css`. JS chung: `chung.js`.
 - Bản một-trang cũ đã cắt thành các khối trong `nguon/` (bia, gioi-thieu, chuyen, noi-bat, gallery, dich-vu, bang-gia, anh-cuoi, dat, lien-he, noi).
 
@@ -40,8 +40,8 @@ Thường chạy cùng máy chủ trang khách (`TRANG/may_chu.py` phục vụ t
 - **Chữ chỉ đen (#0A0A0A) / trắng**: khối cuối `chung.css` đặt lại biến màu trên `body` (nền vẫn đổi theo chủ đề ảnh, chữ thì không).
 - **3 nút tròn nổi** (`nguon/noi.html`): Mạng xã hội (mở Zalo · TikTok · Facebook), Gọi điện, Đặt lịch.
 - Khối bài viết cuối trang: mọi trang trừ những trang trong `KHONG_BAI` (`xay.py`: Liên hệ, Bảng giá, Dịch vụ, 404, Bài viết).
-- **Video** (`VIDEO` trong `xay.py`): có ở menu (trang `/video/`), trang chủ (sau Sản phẩm nổi bật) và trang Sản phẩm. 3 tab YouTube (kênh @LoopProduction) / TikTok / Facebook, hiện dần bằng nút "Xem thêm".
-  YouTube + TikTok hiện ảnh bìa, bấm mới tải trình phát (ảnh bìa TikTok lưu ở `anh/video/`). Video Facebook phải là video
+- **Video** (`VIDEO` trong `xay.py`): trang chủ (sau Sản phẩm nổi bật) và trang Sản phẩm. 2 tab TikTok / Facebook (đã bỏ YouTube), hiện dần bằng nút "Xem thêm".
+  TikTok hiện ảnh bìa, bấm mới tải trình phát (ảnh bìa TikTok lưu ở `anh/video/`). Video Facebook phải là video
   **cho phép nhúng** (video dùng nhạc có bản quyền sẽ báo "Unavailable" nên đã loại).
 - **`/bai-viet/`**: mỗi bộ ảnh một bài "kịch bản ngày cưới" (chữ trong `nguon/bai-viet.json`: tieu, mo, muc [[tiêu đề, đoạn]], youtube).
   Mọi trang (trừ 404 và trang Bài viết) có khối 3 bài viết ở cuối, mỗi trang một nhóm bài khác nhau.
