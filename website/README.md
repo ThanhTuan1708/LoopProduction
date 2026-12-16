@@ -9,8 +9,10 @@ Thường chạy cùng máy chủ trang khách (`TRANG/may_chu.py` phục vụ t
 - Admin sửa được hầu hết chữ ngay trên trang (tab "Sửa trang web" của `/admin/`, `admin-web.js`), nên **chạy `git pull` trước khi sửa trên máy**.
   - `nguon/*.html`: `xay.py` (`gan_ma_nguon`) tự gắn `data-s="<tệp>-<số>"` cho mọi đoạn chữ và số cho `data-l` (mục thêm / xoá được: viết `data-l` không số
     vào thẻ mới là đủ). Mã không bao giờ đổi; đừng xoá. Số điện thoại / mạng xã hội trong khối viết `{{DT}}`, `{{DT_DEP}}`, `{{ZALO}}`, `{{FACEBOOK}}`, `{{TIKTOK}}`.
+  - Mỗi ảnh trong `nguon/*.html` có mã `data-a="<tệp>-a<số>"` (tự gắn), banner là `banner-<trang>`. Admin xoá ảnh thì mã đó vào `nguon/anh-an.json`; `an_anh()` bỏ ảnh khi dựng,
+    tệp ảnh và nguồn giữ nguyên nên hiện lại được. Trang chủ luôn giữ ít nhất một ảnh bìa.
   - `nguon/trang.json`: tiêu đề + mô tả Google, banner từng trang (`trang`), tiêu đề các khối tự dựng (`chu`, `{so_bo}` = số bộ ảnh). `nguon/cai-dat.json`: điện thoại,
-    mạng xã hội, chi nhánh, dòng bản quyền. `nguon/video.json`: video TikTok / Facebook cố định (không dùng YouTube). `nguon/phong-cach.json`: phong cách để khách lọc bộ ảnh ở trang Sản phẩm (`chon_phong_cach()`; mỗi bộ ghi `phong_cach` trong `chu-de.json`). `nguon/chu-de-cai-dat.json`: cách chọn chủ đề (`che_do`: ngau-nhien / chon / theo-ngay / co-dinh, `phut`, `giu_mau`). `/gioi-thieu/`, `/video/`, `/album/` chỉ còn là trang chuyển hướng (`CHUYEN`). `nguon/thu-tu-bo-anh.json`: thứ tự hiện các bộ ảnh cưới (`thu_tu_hien()`; `[]` = mới nhất trước). Chữ từ JSON có `data-jh` / `data-j` (đoạn bài viết: `data-jl`).
+    mạng xã hội, chi nhánh, dòng bản quyền. `nguon/phong-cach.json`: các phong cách ở mục Sản phẩm (xem "Phong cách" bên dưới). `nguon/chu-de-cai-dat.json`: cách chọn chủ đề (`che_do`: ngau-nhien / chon / theo-ngay / co-dinh, `phut`, `giu_mau`). `/gioi-thieu/`, `/video/`, `/album/` chỉ còn là trang chuyển hướng (`CHUYEN`). `nguon/thu-tu-bo-anh.json`: thứ tự hiện các bộ ảnh cưới (`thu_tu_hien()`; `[]` = mới nhất trước). Chữ từ JSON có `data-jh` / `data-j` (đoạn bài viết: `data-jl`).
 - Đầu trang / menu / chân trang: `xay.py` (dau_trang, chan_trang). CSS chung: `chung.css`. JS chung: `chung.js`.
 - Bản một-trang cũ đã cắt thành các khối trong `nguon/` (bia, gioi-thieu, chuyen, noi-bat, gallery, dich-vu, bang-gia, anh-cuoi, dat, lien-he, noi).
 
@@ -31,21 +33,25 @@ Thường chạy cùng máy chủ trang khách (`TRANG/may_chu.py` phục vụ t
 - `anh_le()` trong `xay.py` liệt kê ảnh lẻ + trang dùng ảnh đó cho mục "Ảnh của trang" (`window.LOOP_ANH_LE`).
 
 ## Sản phẩm, đặt lịch, quản trị
-- **`/san-pham/`** (trước là `/album/`, trang cũ tự chuyển hướng): bộ ảnh cưới (mỗi chủ đề một thẻ), mục **Video**, mục **Content**
-  nhúng kênh TikTok @loopproduction.vn + trang Facebook (chỉ tải khi khách cuộn tới). Video: admin thêm trong `/admin/`,
-  hoặc ghi cố định vào `VIDEO = [...]` trong `xay.py` (link TikTok / Facebook / YouTube).
+- **`/san-pham/`** (trước là `/album/`, trang cũ tự chuyển hướng): màn hình đầu là các phong cách (`cua_phong_cach()`), rồi mọi bộ ảnh cưới (`#bo-anh`), cuối cùng mới tới
+  "Chưa chắc mình hợp phong cách nào?" (`doan_phong_cach()`: khách chạm những tấm ảnh thích, `chung.js` đếm và gợi ý).
+  Quy tắc: khách chọn phong cách → xem ảnh → xem xong mới hiện gợi ý; đừng đặt phần gợi ý nào trước ảnh.
+- **Phong cách** (`nguon/phong-cach.json`, khối PHONG CÁCH trong `xay.py`): mỗi phong cách một trang `/phong-cach/<duong>/` (`trang_phong_cach()`).
+  `id` là mã ghi trong `phong_cach` của `chu-de.json` (đừng đổi), `duong` là đường dẫn, `ten` viết "A · B" (dấu · là chỗ xuống dòng), `anh` = `["<bộ>/<số>"]`:
+  tấm đầu là ảnh đại diện, tấm ngang đầu tiên là ảnh đầu trang trên máy tính, còn lại là "Khoảnh khắc". Ảnh đã xoá hoặc thuộc bộ không còn phong cách đó thì tự bỏ qua,
+  còn ít hơn `PC_IT_ANH` ảnh thì lấy thêm từ các bộ. Phong cách chưa có bộ ảnh nào thì không hiện.
+  Xem xong thì gợi ý phong cách khác (`phong_cach_khac()`): cuối trang bộ ảnh, cuối trang phong cách, và sau tấm cuối trong khung xem ảnh lớn. `chung.js` nhớ phong cách khách vừa xem (chỉ trong lần ghé đó) để không gợi ý lại.
+- **Chuyển cảnh giữa các trang** (`CHUYEN_CANH` trong `xay.py`): ô phong cách / thẻ bộ ảnh vừa bấm phóng to thành ảnh đầu trang sau. Dòng này phải nằm trong `<head>` của mọi trang; trình duyệt cũ thì chuyển trang như thường.
 - **Ảnh không mất mặt người**: `python tam_anh.py` tìm vùng khuôn mặt của mọi ảnh trong `anh/` (bộ dò có sẵn của Windows,
   `nguon/do-mat.ps1`) và ghi `nguon/tam-anh.json`; `xay.py` thêm `object-position` cho ảnh, `chu-de.js` làm việc đó cho ảnh đổi theo chủ đề.
   Thêm bộ ảnh mới: chạy `python tam_anh.py` (chỉ tính ảnh mới) rồi `python xay.py`. Ảnh dò sai: sửa tay số `[x, y]` thành `[x, y, "tay"]`.
 - **Chữ chỉ đen (#0A0A0A) / trắng**: khối cuối `chung.css` đặt lại biến màu trên `body` (nền vẫn đổi theo chủ đề ảnh, chữ thì không).
 - **3 nút tròn nổi** (`nguon/noi.html`): Mạng xã hội (mở Zalo · TikTok · Facebook), Gọi điện, Đặt lịch.
-- Khối bài viết cuối trang: mọi trang trừ những trang trong `KHONG_BAI` (`xay.py`: Liên hệ, Bảng giá, Dịch vụ, 404, Bài viết).
-- **Video** (`VIDEO` trong `xay.py`): trang chủ (sau Sản phẩm nổi bật) và trang Sản phẩm. 2 tab TikTok / Facebook (đã bỏ YouTube), hiện dần bằng nút "Xem thêm".
-  TikTok hiện ảnh bìa, bấm mới tải trình phát (ảnh bìa TikTok lưu ở `anh/video/`). Video Facebook phải là video
-  **cho phép nhúng** (video dùng nhạc có bản quyền sẽ báo "Unavailable" nên đã loại).
-- **`/bai-viet/`**: mỗi bộ ảnh một bài "kịch bản ngày cưới" (chữ trong `nguon/bai-viet.json`: tieu, mo, muc [[tiêu đề, đoạn]], youtube).
-  Mọi trang (trừ 404 và trang Bài viết) có khối 3 bài viết ở cuối, mỗi trang một nhóm bài khác nhau.
-  Thêm bài: thêm mục vào `bai-viet.json` với `id` = mã bộ ảnh (`anh/chu-de/<mã>/`), chạy `python xay.py`.
+- **Mục Video và mục Content đã bỏ (16/12/2026)**: trước đây ở trang chủ + trang Sản phẩm (video TikTok / Facebook, nhúng kênh). Link cũ `/video/` chuyển về trang Sản phẩm.
+  Danh sách 27 video còn trong lịch sử git: `git show 474ed40:website/nguon/video.json` (ảnh bìa ở `website/anh/video/` của cùng commit).
+  **Phim cưới** của từng bộ ảnh (trường `video` trong `chu-de.json`, `.phim-cuoi`) là phần khác, vẫn dùng.
+- **Mục Bài viết đã bỏ (16/12/2026)**: link cũ `/bai-viet/…` tự chuyển về trang Sản phẩm, từng bài về bộ ảnh cùng mã (`BAI_CU` trong `xay.py`).
+  Chữ của 10 bài còn trong lịch sử git: `git show 474ed40:website/nguon/bai-viet.json`.
 - Trang bộ ảnh: lưới xếp theo hàng (mỗi hàng cao bằng nhau, lấp kín bề ngang). Mỗi bộ tối đa 60 ảnh (`lam_chu_de.py -n 60`).
 - **`/dat-lich/`** (`dat-lich.js`): lịch tháng, ngày đã kín lịch màu xám, ngày thường (thứ 2 – thứ 5, `NGAY_THUONG`) ghi giảm giá + quà
   ngay trên ô ngày. `GIA_LAP_LICH = True`: tự đánh dấu một số ngày mẫu đã kín (chủ yếu cuối tuần) cho lịch trông như thật;
@@ -53,7 +59,7 @@ Thường chạy cùng máy chủ trang khách (`TRANG/may_chu.py` phục vụ t
 - Mọi trang (trừ Đặt lịch, 404) kết thúc bằng dải "Đặt lịch ngày cưới" (`nguon/dat.html`); menu có nút Đặt lịch;
   nút tròn nổi (`nguon/noi.html`) bấm mở: Đặt lịch, Zalo, Gọi, Facebook, TikTok.
 - **`/admin/`** (`admin.js`, `admin.css`, Firebase): đăng nhập email + mật khẩu; duyệt / từ chối / xoá yêu cầu, bật tắt ngày kín lịch,
-  ưu đãi ngày thường + ưu đãi riêng từng ngày, thêm / xoá / sắp xếp video. Cách bật: `../HUONG-DAN-ADMIN.md`, luật bảo mật `../firestore.rules`.
+  ưu đãi ngày thường + ưu đãi riêng từng ngày. Cách bật: `../HUONG-DAN-ADMIN.md`, luật bảo mật `../firestore.rules`.
 
 ## SEO Google (do `xay.py` tự dựng)
 - Mỗi trang: tiêu đề + mô tả riêng có từ khoá, thẻ Open Graph (ảnh xem trước khi gửi link Zalo / Facebook), mỗi trang một thẻ H1

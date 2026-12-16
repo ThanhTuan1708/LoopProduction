@@ -97,5 +97,5 @@
     document.addEventListener('DOMContentLoaded', function () { mo.disconnect(); });
   }
   document.addEventListener('DOMContentLoaded', quet);
-  window.CHU_DE = { id: cd.id, ten: cd.ten, quet: quet };
+  window.CHU_DE = { id: cd.id, ten: cd.ten, quet: quet, duong: duong };
 })(window.LOOP_CHU_DE);

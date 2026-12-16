@@ -5,11 +5,8 @@
    "mo_ta": "Loop Production – phóng sự cưới: chụp ảnh và quay phim ngày cưới, Same Day Edit, Photobooth. 510 Kinh Dương Vương, Bình Tân. Zalo 0989 022 432."
   },
   "san-pham": {
-   "tieu_de": "Sản phẩm: album ảnh cưới & video phóng sự · Loop Production",
-   "mo_ta": "Sản phẩm của Loop Production: {so_bo} bộ ảnh phóng sự cưới, video và content đám cưới trên TikTok, Facebook. Lễ gia tiên, rước dâu, tiệc cưới tại TP.HCM và Long An.",
-   "banner": "Sản phẩm",
-   "phu": "Bộ ảnh, video và content từ những đám cưới Loop đã đồng hành",
-   "anh": "377A0805"
+   "tieu_de": "Sản phẩm: ảnh cưới theo phong cách · Loop Production",
+   "mo_ta": "Xem {so_bo} đám cưới Loop Production đã chụp theo 4 phong cách: vui vẻ hoạt náo, nhẹ nhàng lãng mạn, ấm áp gia đình, sang trọng tinh tế. TP.HCM và Long An."
   },
   "vay-cuoi": {
    "tieu_de": "Váy cưới – Bộ sưu tập sắp ra mắt · Loop Production",
@@ -17,13 +14,6 @@
    "banner": "Váy cưới",
    "phu": "Bộ sưu tập đang được chuẩn bị · Sắp ra mắt",
    "anh": "377A0866"
-  },
-  "bai-viet": {
-   "tieu_de": "Bài viết: kịch bản ngày cưới, kinh nghiệm phóng sự cưới · Loop Production",
-   "mo_ta": "Bài viết của Loop Production: kịch bản từng ngày cưới Loop đã chụp, từ lễ gia tiên, rước dâu đến tiệc cưới, kèm ảnh phóng sự thật.",
-   "banner": "Bài viết",
-   "phu": "Kịch bản những ngày cưới Loop đã đồng hành",
-   "anh": "377A0751"
   },
   "dat-lich": {
    "tieu_de": "Đặt lịch chụp ảnh, quay phim cưới – xem lịch trống & ưu đãi · Loop Production",
@@ -71,18 +61,17 @@
  "chu": {
   "pc_tieu": "Bạn muốn ngày cưới mang phong cách nào?",
   "pc_phu": "Chọn một phong cách để xem những đám cưới Loop đã chụp đúng gu của bạn.",
+  "pc_doan_tieu": "Chưa chắc mình hợp phong cách nào?",
+  "pc_doan_phu": "Chạm vào những tấm bạn thích, Loop đoán phong cách giúp bạn.",
+  "pc_anh_tieu": "Khoảnh khắc {phong_cach}",
+  "pc_bo_tieu": "Đám cưới {phong_cach}",
+  "pc_bo_phu": "Chọn một đám cưới để xem câu chuyện và trọn bộ ảnh.",
+  "pc_khac_tieu": "Thử ngắm phong cách khác",
+  "pc_khac_phu": "Một ngày cưới có thể mang hai phong cách: lễ gia tiên ấm áp, tiệc tối thật hoạt náo.",
   "bo_anh_tieu": "Bộ ảnh cưới",
   "bo_anh_phu": "{so_bo} đám cưới Loop đã chụp: chọn một bộ để xem câu chuyện và trọn bộ ảnh phóng sự.",
-  "video_tieu": "Video",
-  "video_phu": "Phim cưới, Same Day Edit, pre-wedding và những thước phim ngắn Loop ghi lại trong ngày vui của các cặp đôi.",
-  "content_tieu": "Content đám cưới",
-  "content_phu": "Hậu trường, khoảnh khắc và câu chuyện ngày cưới Loop chia sẻ mỗi tuần trên TikTok và Facebook.",
   "ban_do_tieu": "Đường đến Loop",
   "ban_do_phu": "Loop có 2 nơi đón hai bạn: TP.HCM và Long An (nay thuộc Tây Ninh).",
-  "bai_tieu": "Bài viết",
-  "bai_phu": "Kịch bản những ngày cưới Loop đã đồng hành, kể lại qua từng bộ ảnh.",
-  "bai_khac_tieu": "Bài viết khác",
-  "bai_khac_phu": "Những ngày cưới khác Loop đã kể lại qua ống kính.",
   "lich_tieu": "Lịch của Loop",
   "lich_phu": "Chọn ngày cưới của hai bạn trên lịch. Ngày đã kín lịch hiện màu xám; ngày thường (thứ 2 – thứ 5) có <b>ưu đãi giảm giá và quà tặng</b> ghi ngay trên lịch.",
   "dc_tieu": "Câu chuyện của hai bạn",
@@ -90,7 +79,7 @@
   "dc_phim_phu": "Xem lại ngày cưới qua những thước phim của Loop.",
   "dc_anh_tieu": "Khoảnh khắc ngày cưới",
   "dc_anh_phu": "Chạm vào ảnh để xem cỡ lớn.",
-  "dc_khac_tieu": "Những đám cưới khác",
+  "dc_khac_tieu": "Đám cưới cùng phong cách",
   "dc_khac_phu": "Mỗi bộ ảnh là một câu chuyện Loop đã được đồng hành."
  }
 }

@@ -1,7 +1,6 @@
 /* TRANG QUẢN TRỊ /admin/ (Firebase): đăng nhập email + mật khẩu, chỉ tài khoản có tài liệu quan_tri/<uid> mới sửa được.
    - Yêu cầu đặt lịch (yeu_cau): duyệt (ngày đó thành "đã kín lịch"), từ chối, xoá.
    - Lịch & ưu đãi (cong_khai/lich): bật / tắt ngày đã kín lịch, ưu đãi riêng từng ngày, ưu đãi ngày thường.
-   - Video (cong_khai/video): thêm, xoá, đổi thứ tự video hiện ở trang Sản phẩm.
    - Sửa trang web: admin-web.js (trang web thật trong khung, bấm vào chữ để sửa, thêm / xoá mục, thay ảnh; ghi vào repo GitHub).
    - Bộ ảnh cưới, Ảnh của trang: admin-anh.js (ghi ảnh vào repo GitHub).
    Mọi chữ khách gửi chỉ được gắn dạng text (không innerHTML) để tránh chèn mã. */
@@ -43,7 +42,6 @@ async function chay() {
   const auth = A.getAuth(app);
   const db = F.getFirestore(app);
   const refLich = F.doc(db, 'cong_khai', 'lich');
-  const refVideo = F.doc(db, 'cong_khai', 'video');
   let huy = [];
 
   /* ---------- đăng nhập ---------- */
@@ -85,7 +83,7 @@ async function chay() {
   /* ---------- tab ---------- */
   document.querySelectorAll('.ad-tab button').forEach((b) => (b.onclick = () => {
     document.querySelectorAll('.ad-tab button').forEach((x) => x.classList.toggle('dang', x === b));
-    ['web', 'yc', 'lich', 'video', 'bo', 'cd', 'le'].forEach((t) => ($('tab-' + t).hidden = t !== b.dataset.tab));
+    ['web', 'yc', 'lich', 'bo', 'cd', 'le'].forEach((t) => ($('tab-' + t).hidden = t !== b.dataset.tab));
     const anh = ['bo', 'cd', 'le'].includes(b.dataset.tab);
     $('ghKhung').hidden = !anh && b.dataset.tab !== 'web';
     document.body.classList.toggle('ad-rong', b.dataset.tab === 'web');
@@ -118,7 +116,7 @@ async function chay() {
 
   /* ---------- dữ liệu ---------- */
   let L = { da_dat: [], uu_dai: { giam: '', qua: '' }, ngay_thuong: [1, 2, 3, 4], rieng: {} };
-  let YC = [], VD = [];
+  let YC = [];
 
   function batDau() {
     huy.push(F.onSnapshot(refLich, (s) => {
@@ -130,7 +128,6 @@ async function chay() {
       YC = s.docs.map((d) => ({ id: d.id, ...d.data() }));
       veYc();
     }, (e) => bao('Lỗi đọc yêu cầu: ' + e.code, true)));
-    huy.push(F.onSnapshot(refVideo, (s) => { VD = (s.exists() && s.data().ds) || []; veVideo(); }, (e) => bao('Lỗi đọc video: ' + e.code, true)));
   }
   const ghi = async (viec, xong) => { try { await viec(); if (xong) bao(xong); } catch (e) { bao('Không lưu được: ' + (e.code || e.message), true); } };
 
@@ -237,24 +234,4 @@ async function chay() {
     const thu = [...$('adThu').querySelectorAll('input:checked')].map((c) => +c.value).sort();
     ghi(() => F.updateDoc(refLich, { ngay_thuong: thu, uu_dai: { giam: $('adGiam').value.trim().slice(0, 60), qua: $('adQua').value.trim().slice(0, 60) } }), 'Đã lưu ưu đãi ngày thường');
   };
-
-  /* ---------- video ---------- */
-  const luuVideo = (ds, xong) => ghi(() => F.setDoc(refVideo, { ds }), xong);
-  $('formVd').addEventListener('submit', (ev) => {
-    ev.preventDefault();
-    const f = ev.target, url = f.url.value.trim();
-    if (!/^https:\/\/([\w-]+\.)*(tiktok\.com|facebook\.com|fb\.watch)\//.test(url)) { bao('Link cần là video TikTok hoặc Facebook (bắt đầu bằng https://). Web không dùng video YouTube.', true); return; }
-    luuVideo([{ url, ten: f.ten.value.trim().slice(0, 100) }, ...VD], 'Đã thêm video (hiện đầu tiên ở trang Sản phẩm)');
-    f.reset();
-  });
-  function veVideo() {
-    const o = $('dsVd');
-    o.replaceChildren(...(VD.length ? VD.map((v, i) => el('li', {},
-      el('div', {}, el('b', { text: v.ten || '(chưa đặt tên)' }), el('br'), el('a', { href: v.url, target: '_blank', rel: 'noopener', text: v.url })),
-      el('div', { class: 'yc-nut' },
-        el('button', { class: 'ad-nut phu', disabled: i === 0, 'aria-label': 'Lên trên', onclick: () => { const d = [...VD]; [d[i - 1], d[i]] = [d[i], d[i - 1]]; luuVideo(d); }, text: '↑' }),
-        el('button', { class: 'ad-nut phu', disabled: i === VD.length - 1, 'aria-label': 'Xuống dưới', onclick: () => { const d = [...VD]; [d[i + 1], d[i]] = [d[i], d[i + 1]]; luuVideo(d); }, text: '↓' }),
-        el('button', { class: 'ad-nut xoa', onclick: () => { if (confirm('Xoá video "' + (v.ten || v.url) + '" khỏi trang Sản phẩm?')) luuVideo(VD.filter((_, j) => j !== i), 'Đã xoá video'); }, text: 'Xoá' }))))
-      : [el('li', { class: 'trong', text: 'Chưa có video. Dán link video TikTok / Facebook ở trên để thêm.' })]));
-  }
 }

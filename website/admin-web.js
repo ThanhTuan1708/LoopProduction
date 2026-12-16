@@ -1,12 +1,12 @@
 /* SỬA TRANG WEB TRỰC TIẾP trong /admin/ (tab "Sửa trang web"): trang web thật hiện trong khung, admin bấm vào chữ để sửa,
-   thêm / xoá mục (thẻ dịch vụ, gói giá, dòng danh sách, đoạn bài viết), thay ảnh, sửa tiêu đề Google, liên hệ, video.
+   thêm / xoá mục (thẻ dịch vụ, gói giá, dòng danh sách), thay ảnh, sửa tiêu đề Google, liên hệ.
    Bấm "Lưu" là MỘT commit lên GitHub (dùng mã GitHub + hàm ghi của admin-anh.js), GitHub dựng lại web sau 2–3 phút.
    Chữ ở đâu thì ghi về đó (xay.py gắn sẵn các thuộc tính):
    - data-s="<tệp>-<số>"  chữ trong nguon/<tệp>.html (tìm lại đúng thẻ theo mã, thay phần bên trong thẻ)
    - data-l="<tệp>-<số>"  mục lặp lại trong nguon/<tệp>.html: nhân bản (mã mới cho mọi thẻ con) / xoá
+   - data-a="<tệp>-a<số>" một vị trí ảnh trong nguon/<tệp>.html (banner: "banner-<trang>"): xoá / hiện lại qua nguon/anh-an.json
    - data-jh="tệp|đường"  chữ có định dạng trong tệp JSON (nguon/trang.json); data-thay="{bien}=giá trị" đổi ngược số đã điền
-   - data-j="tệp|đường"   chữ thuần trong tệp JSON (bài viết, bộ ảnh cưới); "bai#2" = đoạn thứ 2 của trường "bai" (cách bằng dòng trống)
-   - data-jl="tệp|đường"  mục của một mảng JSON (đoạn bài viết): thêm / xoá
+   - data-j="tệp|đường"   chữ thuần trong tệp JSON (bộ ảnh cưới, phong cách); "bai#2" = đoạn thứ 2 của trường "bai" (cách bằng dòng trống)
    Chữ admin gõ đi qua bộ lọc: chỉ giữ b / i / em / strong / small / br / span / a (href) / u / sup / sub, nên không chèn được mã. */
 let D;                          // { dv (admin-anh.js), bao, el, $ }
 let el;
@@ -17,6 +17,7 @@ const CHUA = (x) => x.matches('[data-s],[data-j],[data-jh]');
 
 let ops = [];                   // thay đổi chưa lưu
 let khung, frame, doc, cheDo = 'sua', dangSua = null, thanhMuc = null, thanhAnh = null, slugHien = '';
+const anhMoi = new Map();       // mã ảnh của trang -> ảnh vừa thay (xem trước trong khung cho tới khi web dựng xong)
 
 export function batDau(ctx) {
   D = ctx; el = ctx.el;
@@ -28,8 +29,9 @@ export function batDau(ctx) {
 async function mo() {
   document.body.classList.add('ad-rong');
   khung = D.$('tab-web');
-  if (frame) return;
-  if (!(await D.dv.san())) { khung.replaceChildren(el('p', { class: 'trong', text: 'Cần kết nối GitHub (ô phía trên) để lưu thay đổi lên web.' })); return; }
+  const san = await D.dv.san();                  // mỗi lần mở tab: admin-anh.js biết đang ở tab nào (khoá / mở nút đúng tab khi lưu)
+  if (frame) { if (san && doc && doc.body) boAnhAn(); demLai(); return; }      // có thể vừa xoá ảnh ở tab khác
+  if (!san) { khung.replaceChildren(el('p', { class: 'trong', text: 'Cần kết nối GitHub (ô phía trên) để lưu thay đổi lên web.' })); return; }
   const chon = el('select', { class: 'web-trang', 'aria-label': 'Trang', onchange: () => den(chon.value) },
     W.trang.map((t) => el('option', { value: t.slug, text: (t.slug ? '/' + t.slug + '/' : 'Trang chủ') + ' · ' + t.ten })));
   const nutLuu = el('button', { type: 'button', class: 'ad-nut', id: 'webLuu', onclick: luu, disabled: true, text: 'Lưu lên web' });
@@ -46,10 +48,11 @@ async function mo() {
     el('div', { class: 'web-thanh' }, chon, cd, may,
       el('button', { type: 'button', class: 'ad-nut phu', onclick: suaSeo, text: 'Tiêu đề Google' }),
       el('button', { type: 'button', class: 'ad-nut phu', onclick: suaLienHe, text: 'Liên hệ & chi nhánh' }),
-      el('button', { type: 'button', class: 'ad-nut phu', onclick: suaVideo, text: 'Video' }),
+      el('button', { type: 'button', class: 'ad-nut phu', id: 'webAn', title: 'Xem và hiện lại những ảnh đã xoá khỏi trang', onclick: hienLaiAnh, text: 'Ảnh đã xoá' }),
       el('span', { class: 'web-dem', id: 'webDem' }), nutBo, nutLuu),
-    el('p', { class: 'ad-ghi web-huong-dan', text: 'Bấm vào chữ để sửa (Enter: xong, Shift+Enter: xuống dòng, Esc: huỷ). Rê chuột lên một mục để thêm (＋) hoặc xoá (✕), lên thẻ bộ ảnh ở trang Sản phẩm để đổi thứ tự; trang của từng bộ ảnh có mục Phim cưới để tải video từ máy lên; lên ảnh để thay ảnh, chọn tâm ảnh; ảnh của bộ ảnh cưới còn thêm ảnh, làm bìa, xoá (ảnh lưu ngay). Sửa xong bấm "Lưu lên web": web cập nhật sau khoảng 2–3 phút. Chữ đổi màu xanh là đã sửa, chưa lưu.' }),
+    el('p', { class: 'ad-ghi web-huong-dan', text: 'Bấm vào chữ để sửa (Enter: xong, Shift+Enter: xuống dòng, Esc: huỷ). Rê chuột lên một mục để thêm (＋) hoặc xoá cả mục (✕ Xoá mục), lên thẻ bộ ảnh ở trang Sản phẩm để đổi thứ tự hoặc phong cách, lên ảnh của một phong cách để chọn ảnh khác; trang của từng bộ ảnh có mục Phim cưới để tải video từ máy lên; lên ảnh để thay, chọn tâm hoặc xoá ảnh (xoá nhầm thì bấm "Ảnh đã xoá" để hiện lại); ảnh của bộ ảnh cưới còn thêm ảnh, làm bìa (ảnh lưu ngay). Sửa xong bấm "Lưu lên web": web cập nhật sau khoảng 2–3 phút. Chữ đổi màu xanh là đã sửa, chưa lưu.' }),
     el('div', { class: 'web-khung' }, frame));
+  demLai();
   den('');
 }
 
@@ -62,17 +65,33 @@ function den(slug) {
 function doiCheDo(c) {
   cheDo = c;
   khung.querySelectorAll('[data-c]').forEach((b) => b.classList.toggle('dang', b.dataset.c === c));
-  if (doc) { ketThucSua(true); doc.body.classList.toggle('sua-bat', c === 'sua'); anThanh(); }
+  if (doc) { ketThucSua(true); doc.body.classList.toggle('sua-bat', c === 'sua'); veOPc(); anThanh(); }
 }
+const veOPc = () => { if (cheDo === 'sua') doc.querySelectorAll('.pc-anh img.hien').forEach((i) => i.classList.remove('hien')); };   // ô phong cách đang đổi ảnh: về lại ảnh đại diện khi sửa
 function doiMay(ev, m) {
   khung.querySelectorAll('[data-m]').forEach((b) => b.classList.toggle('dang', b.dataset.m === m));
   frame.classList.toggle('dt', m === 'dt');
+  setTimeout(datBia, 350);                       // chờ khung co giãn xong
+}
+/* ảnh bìa trang chủ theo hướng màn hình của khung: dọc dùng ảnh dọc (data-dt-o), ngang dùng ảnh ngang (data-o), như web thật */
+function datBia() {
+  const w = doc && doc.defaultView;
+  if (!w || !w.CHU_DE || !w.CHU_DE.duong) return;
+  anThanh();
+  doc.querySelectorAll('#bia img[data-dt-o]').forEach((i) => {
+    i._ma = null;
+    i.src = w.CHU_DE.duong(i.getAttribute(w.innerHeight > w.innerWidth ? 'data-dt-o' : 'data-o'));
+    if (w.LOOP_TAM) w.LOOP_TAM(i, i.src);
+  });
+  veAnhMoi();
 }
 
 const demLai = () => {
   const n = ops.length;
   D.$('webDem').textContent = n ? n + ' thay đổi chưa lưu' : '';
   D.$('webLuu').disabled = D.$('webBo').disabled = !n;
+  const an = D.dv.anhAn().length;
+  D.$('webAn').textContent = 'Ảnh đã xoá' + (an ? ' (' + an + ')' : '');
 };
 
 /* ---------- gắn chế độ sửa vào trang trong khung ---------- */
@@ -84,13 +103,14 @@ function napTrang() {
   dangSua = null;
   const st = doc.createElement('style');
   st.textContent = `
+    @view-transition { navigation: none; }       /* khung sửa: chuyển trang ngay, không chờ hiệu ứng */
     .hien-dan { opacity: 1 !important; transform: none !important; transition: none !important; }
     body.sua-bat [data-s], body.sua-bat [data-j], body.sua-bat [data-jh] { cursor: text; outline: 1px dashed transparent; outline-offset: 4px; }
     body.sua-bat [data-s]:hover, body.sua-bat [data-j]:hover, body.sua-bat [data-jh]:hover { outline-color: #C8452E; }
     .sua-dang { outline: 2px solid #C8452E !important; outline-offset: 4px; }
     .sua-doi { outline: 2px solid #2E7D32 !important; outline-offset: 4px; }
     .sua-xoa { opacity: .25 !important; outline: 2px dashed #C8452E !important; pointer-events: none; }
-    .sua-thanh { position: absolute; z-index: 99999; display: flex; gap: 4px; font: 600 13px/1 system-ui, sans-serif; }
+    .sua-thanh { position: absolute; z-index: 99999; display: flex; flex-wrap: wrap; max-width: calc(100vw - 8px); gap: 4px; font: 600 13px/1 system-ui, sans-serif; }
     .sua-thanh button { padding: 7px 10px; border: 0; border-radius: 3px; background: #1d1d1d; color: #fff; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,.35); font: inherit; }
     .sua-thanh button:hover { background: #C8452E; }
     .sua-thanh[hidden] { display: none; }
@@ -100,12 +120,16 @@ function napTrang() {
   `;
   doc.head.append(st);
   ganPhim();
+  const bia = doc.querySelector('#bia'); if (bia) bia._tat = [...bia.querySelectorAll('figure')];      // thứ tự gốc, khớp với các nút chấm
+  boAnhAn();
+  veAnhMoi();
+  veOPc();
   doc.querySelectorAll('.hien-dan').forEach((x) => x.classList.add('thay'));
   doc.body.classList.toggle('sua-bat', cheDo === 'sua');
   // đánh dấu lại phần đã sửa / đã xoá trên trang này (thay đổi chưa lưu vẫn giữ khi chuyển trang)
   for (const o of ops) {
     if (o.loai === 'chu' || o.loai === 'jchu') { const x = timTrongTrang(o); if (x) { x.innerHTML = o.html; x.classList.add('sua-doi'); } }
-    if (o.loai === 'xoa' || o.loai === 'jxoa') { const x = timTrongTrang(o); if (x) x.classList.add('sua-xoa'); }
+    if (o.loai === 'xoa') { const x = timTrongTrang(o); if (x) x.classList.add('sua-xoa'); }
   }
   thanhMuc = doc.createElement('div'); thanhMuc.className = 'sua-thanh'; thanhMuc.hidden = true;
   thanhAnh = doc.createElement('div'); thanhAnh.className = 'sua-thanh'; thanhAnh.hidden = true;
@@ -113,6 +137,7 @@ function napTrang() {
   doc.addEventListener('click', bam, true);
   doc.addEventListener('submit', (ev) => { if (cheDo === 'sua') ev.preventDefault(); }, true);
   doc.addEventListener('mouseover', re, true);
+  doc.addEventListener('mousemove', (ev) => { if (thanhAnh.hidden && thanhMuc.hidden) re(ev); }, true);   // cuộn trang làm ẩn thanh nút: rê tiếp thì hiện lại
   doc.addEventListener('keydown', phim, true);
   doc.addEventListener('paste', dan, true);
   doc.defaultView.addEventListener('scroll', anThanh, { passive: true });
@@ -120,7 +145,7 @@ function napTrang() {
 
 function timTrongTrang(o) {
   const sel = o.loai === 'chu' ? `[data-s="${o.id}"]` : o.loai === 'xoa' ? `[data-l="${o.id}"]`
-    : o.loai === 'jchu' ? `[${o.kieu}="${o.tep}|${o.duong}"]` : `[data-jl="${o.tep}|${o.duong}"]`;
+    : `[${o.kieu}="${o.tep}|${o.duong}"]`;
   return doc.querySelector(sel);
 }
 
@@ -129,9 +154,15 @@ function anThanh() { if (thanhMuc) thanhMuc.hidden = true; if (thanhAnh) thanhAn
 function datThanh(t, muc, ben) {               // đặt thanh nút ở góc trên (phải / trái) của phần tử
   const r = muc.getBoundingClientRect(), w = doc.defaultView;
   t.hidden = false;
-  const tw = t.offsetWidth;
-  t.style.top = Math.max(w.scrollY + 4, r.top + w.scrollY - (ben === 'trai' ? -6 : 30)) + 'px';
-  t.style.left = (ben === 'trai' ? r.left + 6 : Math.max(4, r.right - tw)) + w.scrollX + 'px';
+  t.style.left = '0';                            // đo bề ngang thật, không bị mép phải ép lại
+  const tw = t.offsetWidth, rong = doc.documentElement.clientWidth;
+  const che = Math.max(0, khung.querySelector('.web-thanh').getBoundingClientRect().bottom - frame.getBoundingClientRect().top);   // thanh công cụ admin đè lên mép trên khung
+  t.style.top = Math.max(w.scrollY + che + 4, r.top + w.scrollY - (ben === 'trai' ? -6 : 30)) + 'px';
+  t.style.left = Math.max(4, Math.min(ben === 'trai' ? r.left + 6 : r.right - tw, rong - tw - 4)) + w.scrollX + 'px';
+  if (t === thanhAnh && !thanhMuc.hidden) {      // màn hình hẹp: hai thanh trùng chỗ thì thanh ảnh xuống dưới
+    const a = t.getBoundingClientRect(), m = thanhMuc.getBoundingClientRect();
+    if (a.left < m.right && a.right > m.left && a.top < m.bottom && a.bottom > m.top) t.style.top = m.bottom + w.scrollY + 4 + 'px';
+  }
 }
 
 function nut(chu, title, f) {
@@ -143,47 +174,125 @@ function nut(chu, title, f) {
 /* rê chuột: thanh ＋ ✕ cho mục lặp lại, nút "Thay ảnh" cho ảnh */
 function re(ev) {
   if (cheDo !== 'sua' || ev.target.closest('.sua-thanh, .sua-bang')) return;
-  const the = ev.target.closest('#bo-anh a[data-bo]');          // thẻ bộ ảnh cưới ở trang Sản phẩm: đổi thứ tự
-  const muc = !the && ev.target.closest('[data-l], [data-jl]');
+  const the = ev.target.closest('.dam-cuoi a[data-bo]');        // thẻ bộ ảnh cưới: đổi phong cách, ở trang Sản phẩm thì đổi cả thứ tự
+  const muc = !the && ev.target.closest('[data-l]');
   if (the) {
-    thanhMuc.replaceChildren(nut('◀ Lên trước', 'Đưa bộ ảnh này lên trước một bậc', () => xepBo(the, -1)),
-      nut('⇤ Lên đầu', 'Đưa bộ ảnh này lên đầu danh sách', () => xepBo(the, 'dau')), nut('Ra sau ▶', 'Đưa bộ ảnh này ra sau một bậc', () => xepBo(the, 1)),
-      nut('✦ Phong cách', 'Chọn phong cách của bộ ảnh (khách lọc ở trang Sản phẩm)', async () => {
+    thanhMuc.replaceChildren(...(the.closest('#bo-anh') ? [nut('◀ Lên trước', 'Đưa bộ ảnh này lên trước một bậc', () => xepBo(the, -1)),
+      nut('⇤ Lên đầu', 'Đưa bộ ảnh này lên đầu danh sách', () => xepBo(the, 'dau')), nut('Ra sau ▶', 'Đưa bộ ảnh này ra sau một bậc', () => xepBo(the, 1))] : []),
+      nut('✦ Phong cách', 'Chọn phong cách của bộ ảnh (bộ ảnh hiện ở trang của phong cách được chọn)', async () => {
         anThanh();
         try { if (await D.dv.suaPhongCachBo(the.dataset.bo)) D.bao('Đã lưu phong cách. Web cập nhật sau khoảng 2–3 phút.'); } catch (e) { D.bao(e.message, true); }
       }));
     datThanh(thanhMuc, the, 'phai');
   } else if (muc && !muc.classList.contains('sua-xoa')) {
-    thanhMuc.replaceChildren(nut('＋ Thêm', 'Thêm một mục giống mục này ngay sau nó', () => themMuc(muc)), nut('✕ Xoá', 'Xoá mục này', () => xoaMuc(muc)));
+    thanhMuc.replaceChildren(nut('＋ Thêm', 'Thêm một mục giống mục này ngay sau nó', () => themMuc(muc)), nut('✕ Xoá mục', 'Xoá cả mục này (ảnh và chữ)', () => xoaMuc(muc)));
     datThanh(thanhMuc, muc, 'phai');
   } else if (!ev.target.closest('.sua-thanh')) thanhMuc.hidden = true;
-  const img = ev.target.closest('img') || (ev.target.closest('figure, .o-anh, .anh, a[data-o]') || { querySelector: () => null }).querySelector('img');
-  const ma = img && maAnh(img);
-  if (ma) {
+  const img = anhTai(ev);
+  if (img) veThanhAnh(img); else thanhAnh.hidden = true;
+}
+
+/* ảnh dưới con trỏ, kể cả ảnh nằm dưới lớp phủ (banner, khối Câu chuyện) hoặc chữ đè lên.
+   Ảnh bìa trang chủ: các slide chồng lên nhau (slide ẩn chỉ trong suốt) nên phải lấy đúng slide đang hiện. */
+function anhTai(ev) {
+  const t = ev.target;
+  if (!t.closest || t.closest('header, footer, .noi, dialog')) return null;
+  const bia = t.closest('#bia');
+  if (bia) return bia.querySelector('figure.hien img');
+  const gan = t.closest('img') || (t.closest('figure, .o-anh, .anh, a[data-o]') || { querySelector: () => null }).querySelector('img');
+  if (gan && maAnh(gan)) return gan;
+  return doc.elementsFromPoint(ev.clientX, ev.clientY).find((x) => x.tagName === 'IMG' && maAnh(x)) || null;
+}
+
+function veThanhAnh(img) {
+  const ma = maAnh(img);
+  const pc = img.closest('[data-pc]:not(.dc)');   // ảnh của một phong cách: chọn, xếp, bỏ khỏi phong cách; không có nút xoá ảnh của bộ ảnh cưới
+  if (ma && pc) {
+    thanhAnh.replaceChildren(nut('✦ Ảnh phong cách', 'Đổi ảnh đại diện, thêm, xếp hoặc bỏ ảnh của phong cách này', () => anhPc(pc.dataset.pc)),
+      nut('◎ Tâm', 'Chọn chỗ giữ lại khi web cắt ảnh (khuôn mặt)', () => anhBo(ma, 'tam', img)));
+    datThanh(thanhAnh, img, 'trai');
+  } else if (ma) {
+    const bia = img.closest('#bia'), slide = bia ? [...bia.querySelectorAll('figure')] : [];
+    const i = slide.indexOf(img.closest('figure'));
+    const sang = (j) => { hienSlide(bia, slide[(j + slide.length) % slide.length]); veThanhAnh(bia.querySelector('figure.hien img')); };
+    const chuyen = slide.length > 1 ? [nut('‹', 'Ảnh bìa trước', () => sang(i - 1)), nut(`Ảnh bìa ${i + 1}/${slide.length} ›`, 'Ảnh bìa kế tiếp', () => sang(i + 1))] : [];
+    const cho = img.dataset.a;                   // vị trí ảnh của trang: xoá là bỏ ảnh ở đúng chỗ này, không đụng tệp ảnh / bộ ảnh
+    const nutXoa = cho ? nut('✕ Xoá ảnh', 'Xoá ảnh này khỏi trang (hiện lại được)', () => xoaAnhTrang(img)) : '';
     if (ma.bo) {
-      thanhAnh.replaceChildren(
+      thanhAnh.replaceChildren(...chuyen,
         nut('Thay ảnh', 'Thay ảnh ' + ma.ten + ' của bộ ' + ma.bo, () => anhBo(ma, 'thay', img)),
         nut('＋ Thêm ảnh', 'Thêm ảnh vào bộ, ngay sau ảnh này', () => anhBo(ma, 'them', img)),
         nut('★ Bìa', 'Làm ảnh bìa của bộ (ảnh ngang)', () => anhBo(ma, 'bia', img)),
         nut('◎ Tâm', 'Chọn chỗ giữ lại khi web cắt ảnh (khuôn mặt)', () => anhBo(ma, 'tam', img)),
-        nut('✕ Xoá', 'Xoá ảnh khỏi bộ', () => anhBo(ma, 'xoa', img)));
+        nutXoa || nut('✕ Xoá ảnh', 'Xoá hẳn ảnh khỏi bộ ảnh cưới', () => anhBo(ma, 'xoa', img)));
     } else {
-      thanhAnh.replaceChildren(nut('Thay ảnh', 'Thay ảnh ' + ma.ma, () => thayAnh(ma, img)),
-        ma.ma.startsWith('logo') ? null : nut('◎ Tâm', 'Chọn chỗ giữ lại khi web cắt ảnh (khuôn mặt)', async () => { anThanh(); try { await D.dv.tamAnhMa(ma.ma); } catch (e) { D.bao(e.message, true); } }));
+      thanhAnh.replaceChildren(...chuyen, nut('Thay ảnh', 'Thay ảnh ' + ma.ma, () => thayAnh(ma)),
+        ma.ma.startsWith('logo') ? '' : nut('◎ Tâm', 'Chọn chỗ giữ lại khi web cắt ảnh (khuôn mặt)', async () => { anThanh(); try { await D.dv.tamAnhMa(ma.ma); } catch (e) { D.bao(e.message, true); } }), nutXoa);
     }
-    datThanh(thanhAnh, img, 'trai');
-  } else if (!ev.target.closest('.sua-thanh')) thanhAnh.hidden = true;
+    datThanh(thanhAnh, bia || img, 'trai');        // ảnh bìa phóng to dần (tràn khung): đặt theo khung
+  } else thanhAnh.hidden = true;
 }
 
-function maAnh(img) {                           // ảnh lẻ anh/<mã>.jpg (kể cả vị trí đổi theo chủ đề) | ảnh bộ ảnh cưới
+/* ảnh lẻ { ma } (anh/<mã>.jpg) | ảnh bộ ảnh cưới { bo, ten }. Xét theo ảnh ĐANG HIỆN (src), không theo vị trí (data-o):
+   màn hình điện thoại hiện ảnh bìa dọc, web không dùng bộ ảnh mẫu thì vị trí đó hiện ảnh của một bộ ảnh cưới. */
+function maAnh(img) {
   if (img.closest('header, footer, .noi')) return null;
-  const o = img.getAttribute('data-o');
-  if (o) return { ma: o.replace(/-nho$/, '') };
-  const s = (img.getAttribute('src') || '').split('?')[0];
+  if (img._ma) return img._ma;                  // vừa thay: src là ảnh xem trước
+  const s = (img.closest('picture') && img.currentSrc ? new URL(img.currentSrc, doc.baseURI).pathname : img.getAttribute('src') || '').split('?')[0];   // <picture>: ảnh ngang / dọc đang hiện
   let m = /^\/anh\/([\w-]+?)(?:-nho)?\.(?:jpg|png)$/.exec(s);
   if (m) return { ma: m[1] };
   m = /^\/anh\/chu-de\/([\w-]+)\/(\w+?)(?:-nho)?\.jpg$/.exec(s);
   return m ? { bo: m[1], ten: m[2] } : null;
+}
+
+function veAnhMoi() {                           // gắn ảnh vừa thay vào mọi chỗ dùng ảnh đó trên trang trong khung
+  if (!anhMoi.size) return;
+  doc.querySelectorAll('img').forEach((i) => {
+    const ma = maAnh(i), url = ma && ma.ma && anhMoi.get(ma.ma);
+    if (!url) return;
+    i._ma = ma; i.removeAttribute('srcset'); i.style.objectPosition = ''; i.src = url;
+  });
+}
+
+/* XOÁ ẢNH khỏi một vị trí của trang (nguon/anh-an.json): lưu ngay, hiện lại được bằng nút "Ảnh đã xoá" */
+function hienSlide(bia, fig) {
+  const i = (bia._tat || []).indexOf(fig), nutCham = bia.querySelectorAll('#dot button');
+  if (i >= 0 && nutCham[i]) nutCham[i].onclick();
+}
+function boKhoiTrang(img) {                      // bỏ ảnh trong khung giống hệt cách xay.py bỏ khi dựng web
+  const cha = img.parentElement, bia = img.closest('#bia'), cot = img.closest('.cot');
+  const fig = bia && img.closest('figure');
+  (['FIGURE', 'A', 'DIV'].includes(cha.tagName) && cha.children.length === 1 && !cha.textContent.trim() ? cha : img).remove();
+  if (cot && !cot.children.length) cot.remove();
+  if (fig) {
+    const cham = bia.querySelectorAll('#dot button')[(bia._tat || []).indexOf(fig)];
+    if (cham) cham.style.display = 'none';
+    if (fig.classList.contains('hien')) hienSlide(bia, bia.querySelector('figure'));
+  }
+}
+function boAnhAn() {                             // web chưa dựng xong: trang trong khung còn ảnh vừa xoá -> bỏ luôn cho khớp
+  const an = new Set(D.dv.anhAn());
+  if (!an.size) return;
+  doc.querySelectorAll('img[data-a]').forEach((i) => {
+    if (an.has(i.dataset.a) && !(i.closest('#bia') && doc.querySelectorAll('#bia figure').length < 2)) boKhoiTrang(i);
+  });
+}
+async function xoaAnhTrang(img) {
+  anThanh(); ketThucSua();
+  const id = img.dataset.a;
+  if (ops.some((o) => o.loai === 'them' && Object.values(o.doi).includes(id))) { D.bao('Mục này vừa thêm, chưa lưu: bấm "Lưu lên web" trước rồi xoá ảnh.', true); return; }
+  if (img.closest('#bia') && doc.querySelectorAll('#bia figure').length < 2) { D.bao('Trang chủ cần ít nhất một ảnh bìa: hãy thay ảnh này thay vì xoá.', true); return; }
+  try {
+    if (await D.dv.xoaAnhCho(id, img.currentSrc || img.src, (maAnh(img) || {}).ma)) doc.querySelectorAll(`img[data-a="${id}"]`).forEach(boKhoiTrang);
+  } catch (e) { D.bao(e.message, true); }
+  finally { demLai(); }
+}
+async function hienLaiAnh() {
+  anThanh(); ketThucSua();
+  try {
+    if (await D.dv.hienLaiAnh() && !ops.length) frame.contentWindow.location.reload();
+  } catch (e) { D.bao(e.message, true); }
+  finally { demLai(); }
 }
 
 /* ảnh của bộ ảnh cưới: thay / thêm / làm bìa / tâm ảnh / xoá, lưu ngay (một commit) */
@@ -196,23 +305,45 @@ async function anhBo(ma, loai, img) {
     const ok = await D.dv.suaAnhBo(ma.bo, viec);
     if (!ok) return;
     const o = img.closest('a[href*="/anh/chu-de/"], figure') || img;
-    if (loai === 'thay') { img.src = URL.createObjectURL(viec.file); img.removeAttribute('srcset'); }
+    if (loai === 'thay') { img.src = URL.createObjectURL(viec.file); img.removeAttribute('srcset'); img.style.objectPosition = ''; img._ma = { bo: ma.bo, ten: ok.ten }; }
     if (loai === 'xoa') o.style.display = 'none';
     if (loai === 'them') D.bao('Đã thêm ' + viec.files.length + ' ảnh. Web cập nhật sau khoảng 2–3 phút (tải lại khung để thấy).');
   } catch (e) { D.bao(e.message, true); }
+  finally { demLai(); }
 }
 
-async function thayAnh(ma, img) {
+/* ảnh của một phong cách: chọn trong hộp thoại (lưu ngay, một commit), rồi xem trước ảnh đại diện và ảnh đầu trang trong khung */
+async function anhPc(id) {
+  anThanh(); ketThucSua();
+  try {
+    const kq = await D.dv.suaAnhPc(id);
+    if (!kq) return;
+    const dat = (i, a) => { i._ma = { bo: a.bo, ten: a.ten }; i.removeAttribute('srcset'); i.style.objectPosition = ''; i.src = a.url; };
+    doc.querySelectorAll(`.pc-o[data-pc="${id}"] .pc-anh img:first-child`).forEach((i) => dat(i, kq.dau));
+    doc.querySelectorAll(`.pc-bia[data-pc="${id}"] picture`).forEach((p) => {
+      p.querySelectorAll('source').forEach((x) => x.remove());
+      dat(p.querySelector('img'), doc.defaultView.innerWidth > doc.defaultView.innerHeight ? kq.ngang : kq.dau);
+    });
+  } catch (e) { D.bao(e.message, true); }
+  finally { demLai(); }
+}
+
+async function thayAnh(ma) {
   anThanh();
   const f = await chonTep(ma.ma.startsWith('logo') ? 'image/png' : 'image/jpeg,image/png,image/webp');
   if (!f) return;
-  try { await D.dv.thayAnhMa(ma.ma, f); if (img) img.src = URL.createObjectURL(f); } catch (e) { D.bao(e.message, true); }
+  try {
+    const url = await D.dv.thayAnhMa(ma.ma, f);  // null: huỷ hoặc không lưu được -> giữ ảnh cũ trong khung
+    if (url) { anhMoi.set(ma.ma, url); veAnhMoi(); }
+  } catch (e) { D.bao(e.message, true); }
+  finally { demLai(); }
 }
 function chonTep(accept, nhieu) {             // -> File | [File] (nhieu); huỷ: null | []
   return new Promise((ok) => {
-    const i = el('input', { type: 'file', accept, multiple: !!nhieu });
-    i.addEventListener('change', () => ok(nhieu ? [...i.files] : i.files[0] || null));
-    i.addEventListener('cancel', () => ok(nhieu ? [] : null));
+    const i = el('input', { type: 'file', accept, multiple: !!nhieu, hidden: true });
+    i.addEventListener('change', () => { ok(nhieu ? [...i.files] : i.files[0] || null); i.remove(); });
+    i.addEventListener('cancel', () => { ok(nhieu ? [] : null); i.remove(); });
+    document.body.append(i);                     // phải nằm trong trang: Safari / iPhone bỏ qua ô chọn tệp rời
     i.click();
   });
 }
@@ -220,7 +351,7 @@ function chonTep(accept, nhieu) {             // -> File | [File] (nhieu); huỷ
 /* ---------- sửa chữ ---------- */
 function bam(ev) {
   if (cheDo !== 'sua') return;
-  if (ev.target.closest('.sua-thanh, .sua-bang')) return;
+  if (ev.target.closest('.sua-thanh, .sua-bang, .phim-trong')) return;      // .phim-trong: nút lớn "Tải video từ máy lên"
   const x = ev.target.closest('[data-s], [data-j], [data-jh]');
   if (ev.target.closest('a, button, label, summary, img') || x) { ev.preventDefault(); ev.stopPropagation(); }   // không mở link / hộp xem ảnh khi đang sửa
   if (!x || x.classList.contains('sua-xoa') || x.closest('.sua-xoa')) { if (dangSua && !ev.target.closest('.sua-dang')) ketThucSua(); return; }
@@ -298,7 +429,6 @@ function ketThucSua(boQua) {
 }
 
 function ghiChu(x, moi) {
-  if (x._item) { x._item[x._k] = moi; return; }               // đoạn bài viết mới thêm (chưa có trong tệp)
   let o;
   if (x.hasAttribute('data-s')) o = { loai: 'chu', id: x.dataset.s, tep: tepCua(x.dataset.s), html: moi, ghi: veToken(moi) };
   else {
@@ -350,46 +480,27 @@ function themMuc(muc) {
   const ban = muc.cloneNode(true);
   ban.classList.remove('sua-doi', 'sua-dang');
   ban.querySelectorAll('.sua-doi').forEach((x) => x.classList.remove('sua-doi'));
-  if (muc.hasAttribute('data-l')) {
-    const doi = {};
-    for (const x of [ban, ...ban.querySelectorAll('[data-s], [data-l]')]) {
-      for (const a of ['s', 'l']) {
-        const cu = x.dataset[a];
-        if (!cu) continue;
-        const moi = cu.replace(/-[^-]+$/, '') + '-' + ngauNhien();
-        doi[cu] = moi; x.dataset[a] = moi;
-      }
+  const doi = {};
+  for (const x of [ban, ...ban.querySelectorAll('[data-s], [data-l], [data-a]')]) {
+    for (const a of ['s', 'l', 'a']) {
+      const cu = x.dataset[a];
+      if (!cu) continue;
+      const moi = cu.replace(/-[^-]+$/, '') + '-' + ngauNhien();
+      doi[cu] = moi; x.dataset[a] = moi;
     }
-    muc.after(ban);
-    ops.push({ loai: 'them', tep: tepCua(muc.dataset.l), sau: muc.dataset.l, goc: Object.keys(doi).find((k) => doi[k] === ban.dataset.l), doi });
-  } else {                                       // đoạn bài viết (mảng JSON [tiêu đề, đoạn văn])
-    const [tep, duong] = muc.dataset.jl.split('|');
-    const item = ['Tiêu đề đoạn mới', 'Nội dung đoạn mới: bấm vào để viết.'];
-    ban.removeAttribute('data-jl');
-    ban.querySelectorAll('figure, .vd').forEach((x) => x.remove());
-    const cac = ban.querySelectorAll('[data-j]');
-    cac.forEach((x, i) => { x.removeAttribute('data-j'); x.setAttribute('data-j', 'moi|' + i); x._item = item; x._k = i; x.textContent = item[i]; });
-    ban._item = item;
-    muc.after(ban);
-    ops.push({ loai: 'jthem', tep, sau: muc._item ? { item: muc._item } : { duong }, item });
   }
+  muc.after(ban);
+  ops.push({ loai: 'them', tep: tepCua(muc.dataset.l), sau: muc.dataset.l, goc: Object.keys(doi).find((k) => doi[k] === ban.dataset.l), doi });
   ban.classList.add('sua-doi');
   demLai();
 }
 
 function xoaMuc(muc) {
   anThanh(); ketThucSua();
-  if (muc.hasAttribute('data-l')) {
-    const id = muc.dataset.l;
-    const them = ops.find((o) => o.loai === 'them' && o.doi[o.goc] === id);
-    if (them) { ops = ops.filter((o) => o !== them && !(o.loai === 'chu' && Object.values(them.doi).includes(o.id))); muc.remove(); }
-    else { ops.push({ loai: 'xoa', id, tep: tepCua(id) }); muc.classList.add('sua-xoa'); }
-  } else if (muc._item) {
-    ops = ops.filter((o) => !(o.loai === 'jthem' && o.item === muc._item)); muc.remove();
-  } else {
-    const [tep, duong] = muc.dataset.jl.split('|');
-    ops.push({ loai: 'jxoa', tep, duong }); muc.classList.add('sua-xoa');
-  }
+  const id = muc.dataset.l;
+  const them = ops.find((o) => o.loai === 'them' && o.doi[o.goc] === id);
+  if (them) { ops = ops.filter((o) => o !== them && !(o.loai === 'chu' && Object.values(them.doi).includes(o.id))); muc.remove(); }
+  else { ops.push({ loai: 'xoa', id, tep: tepCua(id) }); muc.classList.add('sua-xoa'); }
   demLai();
 }
 
@@ -491,7 +602,10 @@ function apMau(src, cac, canh) {                // nguon/*.html
     const v = timThe(src, 'data-l', o.sau), g = timThe(src, 'data-l', o.goc);
     if (!v || !g) { canh.push(o); continue; }
     let doan = src.slice(g.s, g.e);
-    for (const [cu, moi] of Object.entries(o.doi)) doan = doan.split(`data-s="${cu}"`).join(`data-s="${moi}"`).split(`data-l="${cu}"`).join(`data-l="${moi}"`);
+    for (const [cu, moi] of Object.entries(o.doi)) doan = doan.split(`data-s="${cu}"`).join(`data-s="${moi}"`).split(`data-l="${cu}"`).join(`data-l="${moi}"`).split(`data-a="${cu}"`).join(`data-a="${moi}"`);
+    // ảnh trong bản nhân bản mà trang trong khung chưa có mã: gắn mã mới (không trùng ảnh gốc). Ảnh đã xoá thì giữ mã cũ: bản mới cũng không có ảnh, đúng như khung đang hiện
+    const coMa = new Set(Object.values(o.doi)), an = new Set(D.dv.anhAn());
+    doan = doan.replace(/data-a="([^"]+)"/g, (m, x) => (coMa.has(x) || an.has(x) ? m : `data-a="${x.replace(/-[^-]+$/, '')}-${ngauNhien()}"`));
     const dauDong = src.lastIndexOf('\n', v.s - 1) + 1, thut = src.slice(dauDong, v.s);
     const rieng = !thut.trim() && (src[v.e] === '\n' || v.e === src.length);
     src = src.slice(0, v.e) + (rieng ? '\n' + thut + doan : doan) + src.slice(v.e);
@@ -515,51 +629,16 @@ function apJson(src, cac, canh) {               // tệp JSON: giữ cách thụ
   const obj = JSON.parse(src);
   const thut = (/\n( +)\S/.exec(src) || [, ' '])[1].length;
   const lay = (duong) => { const ps = duong.split('.'); const k = ps.pop(); let o = obj; for (const p of ps) { if (o == null) return [null, k]; o = o[p]; } return [o, k]; };
-  // tìm hết chỗ trước khi đổi (xoá / thêm làm lệch số thứ tự)
-  const viec = cac.map((o) => {
-    if (o.loai === 'jchu') { const [cha, k] = lay(o.duong.split('#')[0]); return { o, cha, k }; }
-    if (o.loai === 'jxoa') { const [mang, k] = lay(o.duong); return { o, mang, item: mang && mang[k] }; }
-    if (o.loai === 'jthem') { if (o.sau.item) return { o, sauItem: o.sau.item }; const [mang, k] = lay(o.sau.duong); return { o, mang, sauItem: mang && mang[k] }; }
-    return { o };
-  });
-  for (const v of viec.filter((v) => v.o.loai === 'jchu')) {
-    if (!v.cha || !(v.k in v.cha) && !v.o.duong.includes('#')) { canh.push(v.o); continue; }
-    if (v.o.duong.includes('#')) {
-      const so = +v.o.duong.split('#')[1], ds = String(v.cha[v.k] || '').split('\n\n');
-      ds[so] = v.o.gia; v.cha[v.k] = ds.join('\n\n');
-    } else v.cha[v.k] = v.o.gia;
+  for (const o of cac.filter((o) => o.loai === 'jchu')) {
+    const [cha, k] = lay(o.duong.split('#')[0]);
+    if (!cha || !(k in cha) && !o.duong.includes('#')) { canh.push(o); continue; }
+    if (o.duong.includes('#')) {
+      const so = +o.duong.split('#')[1], ds = String(cha[k] || '').split('\n\n');
+      ds[so] = o.gia; cha[k] = ds.join('\n\n');
+    } else cha[k] = o.gia;
   }
-  for (const v of viec.filter((v) => v.o.loai === 'jthem')) {
-    let mang = v.mang;
-    if (!mang) mang = viec.map((x) => x.mang).find((m) => m && m.includes(v.sauItem));
-    if (!mang) { const tim = (o) => (Array.isArray(o) && o.includes(v.sauItem) ? o : o && typeof o === 'object' ? Object.values(o).map(tim).find(Boolean) : null); mang = tim(obj); }
-    const i = mang ? mang.indexOf(v.sauItem) : -1;
-    if (i < 0) { canh.push(v.o); continue; }
-    mang.splice(i + 1, 0, v.o.item);
-  }
-  for (const v of viec.filter((v) => v.o.loai === 'jxoa')) {
-    const i = v.mang ? v.mang.indexOf(v.item) : -1;
-    if (i < 0) { canh.push(v.o); continue; }
-    v.mang.splice(i, 1);
-  }
-  for (const v of viec.filter((v) => v.o.loai === 'jfn')) v.o.fn(obj);
-  return jsonDep(obj, thut, /\n\s*\[(?:"|-?\d)[^\n]*\],?\n/.test(src)) + (src.endsWith('\n') ? '\n' : '');
-}
-
-/* như JSON.stringify(o, null, thut); gonMang: mảng chỉ có chữ / số viết trên một dòng ["a", "b"] (kiểu nguon/bai-viet.json) */
-function jsonDep(o, thut, gonMang, lui = '') {
-  const vao = lui + ' '.repeat(thut);
-  if (Array.isArray(o)) {
-    if (!o.length) return '[]';
-    if (gonMang && o.every((x) => x === null || typeof x !== 'object')) return '[' + o.map((x) => JSON.stringify(x)).join(', ') + ']';
-    return '[\n' + o.map((x) => vao + jsonDep(x, thut, gonMang, vao)).join(',\n') + '\n' + lui + ']';
-  }
-  if (o && typeof o === 'object') {
-    const k = Object.keys(o).filter((x) => o[x] !== undefined);
-    if (!k.length) return '{}';
-    return '{\n' + k.map((x) => vao + JSON.stringify(x) + ': ' + jsonDep(o[x], thut, gonMang, vao)).join(',\n') + '\n' + lui + '}';
-  }
-  return JSON.stringify(o);
+  for (const o of cac.filter((o) => o.loai === 'jfn')) o.fn(obj);
+  return JSON.stringify(obj, null, thut) + (src.endsWith('\n') ? '\n' : '');
 }
 
 async function luu() {
@@ -580,18 +659,15 @@ async function luu() {
   if (canh.length) D.bao(`Đã lưu, nhưng ${canh.length} chỗ không còn trong mã nguồn (có thể vừa có người sửa) nên bỏ qua.`, true);
 }
 
-/* ---------- tiêu đề Google, liên hệ, video (sửa qua hộp thoại) ---------- */
+/* ---------- tiêu đề Google, liên hệ (sửa qua hộp thoại) ---------- */
 function themViec(o) { ops.push(o); demLai(); D.bao('Đã ghi lại thay đổi: bấm "Lưu lên web" để đưa lên.'); }
 
 async function docJson(p) { return JSON.parse(await D.dv.docChu(p)); }
 
 async function suaSeo() {
   const slug = slugHien;
-  const goc = slug.split('/')[0];
-  if (slug.includes('/')) {
-    D.bao(goc === 'bai-viet' ? 'Tiêu đề Google của bài viết lấy từ tiêu đề bài: bấm vào tiêu đề trên banner để sửa.' : 'Tiêu đề Google của bộ ảnh lấy từ tên bộ ảnh: bấm vào tên trên banner để sửa.');
-    return;
-  }
+  if (slug.startsWith('phong-cach/')) { D.bao('Tiêu đề Google của trang này lấy từ tên và lời giới thiệu của phong cách: bấm vào chữ trên ảnh đầu trang để sửa.'); return; }
+  if (slug.includes('/')) { D.bao('Tiêu đề Google của bộ ảnh lấy từ tên bộ ảnh: bấm vào tên trên banner để sửa.'); return; }
   const tr = await docJson('nguon/trang.json');
   const t = tr.trang[slug];
   if (!t) { D.bao('Trang này chưa có trong nguon/trang.json.', true); return; }
@@ -645,28 +721,4 @@ async function suaLienHe() {
   const cn = [...ds.children].map((t) => t._lay());
   if (cn.some((c) => !c.ten || !c.ngan || !c.map)) { D.bao('Chi nhánh cần đủ tên, địa chỉ và địa chỉ bản đồ.', true); return; }
   themViec({ loai: 'jfn', tep: 'nguon/cai-dat.json', fn: (o) => { Object.assign(o, moi); o.chi_nhanh = cn; } });
-}
-
-async function suaVideo() {
-  const ds = await docJson('nguon/video.json');
-  const bang = el('ol', { class: 'web-vd' });
-  const dong = (v) => {
-    const ten = el('input', { type: 'text', value: v.ten || '', placeholder: 'Tên video' }), url = el('input', { type: 'url', value: v.url || '', placeholder: 'Link TikTok / Facebook' });
-    const li = el('li', {}, ten, url,
-      el('button', { type: 'button', class: 'ad-nut phu', title: 'Lên', onclick: () => li.previousElementSibling && li.previousElementSibling.before(li), text: '↑' }),
-      el('button', { type: 'button', class: 'ad-nut phu', title: 'Xuống', onclick: () => li.nextElementSibling && li.nextElementSibling.after(li), text: '↓' }),
-      el('button', { type: 'button', class: 'ad-nut phu', title: 'Xoá', onclick: () => li.remove(), text: '✕' }));
-    li._lay = () => ({ ...v, ten: ten.value.trim(), url: url.value.trim() });
-    return li;
-  };
-  ds.forEach((v) => bang.append(dong(v)));
-  const ok = await D.dv.hoi([el('h3', { text: 'Video cố định của web' }),
-    el('p', { class: 'ad-ghi', text: 'Danh sách video ở mục Video (trang chủ, Sản phẩm, Video). Video thêm nhanh ở tab "Video" của trang quản trị vẫn hiện thêm phía trên danh sách này.' }),
-    el('button', { type: 'button', class: 'ad-nut phu', onclick: () => bang.prepend(dong({})), text: '+ Thêm video (lên đầu)' }), bang],
-  [['Ghi lại', true], ['Huỷ', false, 'phu']]);
-  if (!ok) return;
-  const moi = [...bang.children].map((li) => li._lay()).filter((v) => v.url);
-  if (moi.some((v) => !/^https:\/\/([\w-]+\.)*(tiktok\.com|facebook\.com|fb\.watch)\//.test(v.url))) { D.bao('Chỉ dùng link video TikTok / Facebook (web không dùng video YouTube).', true); return; }
-  for (const v of moi) if (!v.bia || !/tiktok/.test(v.url)) delete v.bia;
-  themViec({ loai: 'jfn', tep: 'nguon/video.json', fn: (o) => { o.length = 0; o.push(...moi); } });
 }

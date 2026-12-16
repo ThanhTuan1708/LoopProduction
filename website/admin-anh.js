@@ -15,7 +15,7 @@ const GOC = (G.thu_muc || 'website') + '/';
 const R = '/repos/' + G.owner + '/' + G.repo;
 const CO_LON = 2000, CO_NHO = 900, NEN_TOI_DA = 60, IT_NHAT = 4;
 const TAM_TEP = 'nguon/tam-anh.json', CO_ANH_TEP = 'anh/co_anh.json', THU_TU_TEP = 'nguon/thu-tu-bo-anh.json';
-const PC_TEP = 'nguon/phong-cach.json', CHU_DE_TEP = 'nguon/chu-de-cai-dat.json';
+const PC_TEP = 'nguon/phong-cach.json', CHU_DE_TEP = 'nguon/chu-de-cai-dat.json', AN_TEP = 'nguon/anh-an.json';
 
 let X;                 // từ admin.js: db, F, bao, el, $, auth
 let el;
@@ -23,6 +23,7 @@ let ma = '';           // mã GitHub
 let S = null;          // repo: { sha, tep: Map(đường dẫn trong website/ -> sha), coAnh, tam, bo: [chu-de.json] }
 let E = null;          // bộ ảnh đang sửa
 let tabMo = 'bo', napDo = null, dangLuu = false, keo = null;
+let anCuoi = [];        // ảnh đã xoá khỏi trang (nguon/anh-an.json), bản đọc gần nhất
 let xepBo = null;      // thứ tự bộ ảnh đang xếp (chưa lưu): [mã]
 
 export async function batDau(ctx) {
@@ -63,7 +64,7 @@ export const dv = {
     if (!S) await taiLai();
     const a = LE.find((x) => x.ma === maAnh);
     if (!a || !S.tep.has(a.tep)) throw new Error('Ảnh ' + maAnh + ' không nằm trong danh sách ảnh của trang (tab "Ảnh của trang").');
-    await thayAnh(a, file);
+    return thayAnh(a, file);
   },
   async tamAnhMa(maAnh) {
     if (!S) await taiLai();
@@ -72,10 +73,14 @@ export const dv = {
     const xem = a.nho ? `anh/${a.ma}-nho.jpg` : a.tep;
     await suaTamLe(a, raw(xem), tamCu('anh/' + a.ma));
   },
+  anhAn: () => anCuoi.map((x) => x.id),
+  xoaAnhCho: async (id, xem, maAnh) => { if (!S) await taiLai(); return xoaCho([id], xem, maAnh); },
+  hienLaiAnh,
   suaAnhBo,
   suaVideoBo,
   laVideo,
   suaPhongCachBo,
+  suaAnhPc,
 };
 
 /* đổi phong cách của một bộ ảnh từ trang sửa web (thẻ bộ ảnh ở trang Sản phẩm) -> true nếu đã lưu */
@@ -86,12 +91,70 @@ async function suaPhongCachBo(boId) {
   if (!cd) throw new Error('Không thấy bộ ảnh "' + boId + '" trên GitHub.');
   const chon = [...(cd.phong_cach || [])];
   const ok = await hoi([el('h3', { text: 'Phong cách · ' + (cd.ten || cd.id) }),
-    el('p', { class: 'ad-ghi', text: 'Khách lọc bộ ảnh theo phong cách ở trang Sản phẩm. Chọn một hoặc nhiều phong cách hợp với đám cưới này.' }),
+    el('p', { class: 'ad-ghi', text: 'Bộ ảnh hiện ở trang của những phong cách được chọn. Chọn một hoặc nhiều phong cách hợp với đám cưới này.' }),
     oPhongCach(chon)], [['Lưu lên web', true], ['Huỷ', false, 'phu']]);
   if (!ok || chon.join() === (cd.phong_cach || []).join()) return false;
   moSuaNgam(cd);
   E.phong_cach = chon; E.doi = true;
   try { return !!(await luuBo()); } finally { E = null; }
+}
+
+/* ảnh của một phong cách (trường "anh" trong nguon/phong-cach.json), từ trang sửa web: tấm đầu là ảnh đại diện, tấm ngang đầu tiên là
+   ảnh lớn đầu trang phong cách trên máy tính, các tấm còn lại hiện ở mục Khoảnh khắc. Chỉ chọn và xếp, không đụng tới ảnh của bộ ảnh cưới.
+   -> { dau, ngang } (mỗi ảnh { url, bo, ten } để xem trước) nếu đã lưu, null nếu huỷ */
+const PC_TOI_DA = 20;
+async function suaAnhPc(pcId) {
+  if (E && E.doi) throw new Error('Đang sửa dở một bộ ảnh ở tab "Bộ ảnh cưới": lưu hoặc huỷ ở đó trước.');
+  if (!S) await taiLai();
+  const pc = S.pc.find((x) => x.id === pcId);
+  if (!pc) throw new Error('Không thấy phong cách này trên GitHub.');
+  const bo = thuTuBo(S.thuTu).filter((cd) => (cd.phong_cach || []).includes(pcId));
+  if (!bo.length) throw new Error('Phong cách này chưa có bộ ảnh cưới nào: rê chuột lên một thẻ bộ ảnh, bấm "✦ Phong cách" để gắn trước.');
+  const co = new Map(bo.flatMap((cd) => (cd.anh || []).map(([ten, w, h]) => [cd.id + '/' + ten, { ngang: w >= h, bo: cd.ten || cd.id }])));
+  const cu = (pc.anh || []).filter((m) => co.has(m)), ds = [...cu], kho = new Map();      // ảnh đã xoá / thuộc bộ không còn phong cách này: bỏ qua như xay.py
+  let boMo = bo[0].id;
+  const xem = (m) => { if (!kho.has(m)) kho.set(m, hinh(`anh/chu-de/${m}-nho.jpg`)); return kho.get(m); };
+  const hop = el('div');
+  const ve = () => {
+    const ngang = ds.findIndex((m) => co.get(m).ngang);
+    const doi = (i, j) => { const [x] = ds.splice(i, 1); ds.splice(j, 0, x); ve(); };
+    const nutO = (chu, ten, tat, f, lop) => el('button', { type: 'button', title: ten, 'aria-label': ten, disabled: tat, class: lop || '', onclick: f, text: chu });
+    const chonBo = el('select', { 'aria-label': 'Lấy ảnh từ bộ' }, bo.map((cd) => el('option', { value: cd.id, text: cd.ten || cd.id })));
+    chonBo.value = boMo;
+    chonBo.addEventListener('change', () => { boMo = chonBo.value; ve(); });
+    const con = [...co.keys()].filter((m) => m.startsWith(boMo + '/') && !ds.includes(m));
+    hop.replaceChildren(
+      el('div', { class: 'bo-o' }, ds.map((m, i) => el('div', { class: 'bo-tam pc-tam-ad' + (i ? '' : ' la-bia'), title: co.get(m).bo }, xem(m),
+        el('div', { class: 'o-nhan' }, i ? null : el('span', { text: 'Đại diện' }), i === ngang ? el('span', { text: 'Đầu trang' }) : null),
+        el('div', { class: 'o-nut' }, nutO('◀', 'Sang trái', i === 0, () => doi(i, i - 1)), nutO('▶', 'Sang phải', i === ds.length - 1, () => doi(i, i + 1)),
+          nutO('★', 'Làm ảnh đại diện', i === 0, () => doi(i, 0)), nutO('✕', 'Bỏ khỏi phong cách (ảnh vẫn còn trong bộ ảnh cưới)', ds.length < 2, () => { ds.splice(i, 1); ve(); }, 'xoa'))))),
+      el('div', { class: 'bo-dau pc-lay' }, el('b', { text: 'Thêm ảnh từ bộ' }), chonBo, el('span', { class: 'ad-ghi', text: 'Bấm một ảnh để thêm vào cuối danh sách trên.' })),
+      el('div', { class: 'bo-o pc-kho' }, con.map((m) => el('button', { type: 'button', class: 'bo-tam', 'aria-label': 'Thêm ảnh ' + m, onclick: () => {
+        if (ds.length >= PC_TOI_DA) { X.bao('Mỗi phong cách tối đa ' + PC_TOI_DA + ' ảnh cho trang tải nhanh: bỏ bớt một tấm trước.', true); return; }
+        ds.push(m); ve();
+      } }, xem(m)))));
+  };
+  ve();
+  const ok = await hoi([el('h3', { text: 'Ảnh của phong cách · ' + pc.ten }),
+    el('p', { class: 'ad-ghi', text: 'Tấm đầu tiên là ảnh đại diện của phong cách. Tấm ngang đầu tiên là ảnh lớn đầu trang phong cách trên máy tính. Các tấm còn lại hiện ở mục Khoảnh khắc. Nên chọn từ 6 ảnh trở lên, ít hơn thì web tự lấy thêm từ các bộ ảnh của phong cách. Bỏ ảnh ở đây không xoá ảnh khỏi bộ ảnh cưới.' }), hop],
+  [['Lưu lên web', true], ['Huỷ', false, 'phu']]);
+  if (!ok || ds.join() === cu.join()) return null;
+  const tep = (m) => ({ url: raw(`anh/chu-de/${m}-nho.jpg`), bo: m.split('/')[0], ten: m.split('/')[1] });
+  const kq = { dau: tep(ds[0]), ngang: tep(ds.find((m) => co.get(m).ngang) || ds[0]) };
+  const luu = await ghiLen(`Admin: ảnh của phong cách "${pc.ten}"`, [{ p: PC_TEP, sua: (o) => {
+    const x = (o || []).find((y) => y.id === pcId);
+    if (x) x.anh = ds;
+    return JSON.stringify(o, null, 1) + '\n';
+  } }]);
+  return luu ? kq : null;
+}
+/* ảnh của bộ ảnh cưới đổi số hoặc bị xoá: phong cách đang dùng ảnh đó đổi theo trong cùng lần lưu. doi: Map("bộ/số cũ" -> "bộ/số mới" | null) */
+function pcTheoAnh(doi) {
+  if (!S.pc.some((pc) => (pc.anh || []).some((m) => doi.has(m)))) return [];
+  return [{ p: PC_TEP, sua: (o) => {
+    for (const pc of o || []) if (pc.anh) pc.anh = pc.anh.map((m) => (doi.has(m) ? doi.get(m) : m)).filter(Boolean);
+    return JSON.stringify(o, null, 1) + '\n';
+  } }];
 }
 
 function laVideo(url) {
@@ -156,7 +219,7 @@ async function suaVideoBo(boId, viec) {
 }
 
 /* sửa ảnh của một bộ ảnh cưới ngay từ trang web (admin-web.js): viec = { loai: 'thay' | 'xoa' | 'them' | 'bia' | 'tam', ten (số ảnh), file / files }
-   -> true nếu đã lưu. Dùng lại luuBo (cùng kiểm tra, cùng cách đánh số ảnh mới). */
+   -> true nếu đã lưu ('thay': { ten: số ảnh mới }). Dùng lại luuBo (cùng kiểm tra, cùng cách đánh số ảnh mới). */
 async function suaAnhBo(boId, viec) {
   if (E && E.doi) throw new Error('Đang sửa dở một bộ ảnh ở tab "Bộ ảnh cưới": lưu hoặc huỷ ở đó trước.');
   if (!S) await taiLai();
@@ -176,9 +239,14 @@ async function suaAnhBo(boId, viec) {
         el('div', { class: 'le-xem' }, el('img', { src: kq.url, alt: '' }))], [['Lưu lên web', true], ['Huỷ', false, 'phu']]);
       if (!ok) { URL.revokeObjectURL(kq.url); return false; }
       E.xoa.push(cu.ten);
-      E.anh[i] = { ten: null, w: kq.w, h: kq.h, moi: kq };
+      const moi = E.anh[i] = { ten: null, w: kq.w, h: kq.h, moi: kq, thayCho: cu.ten };
+      E.doi = true;
+      return (await luuBo()) ? { ten: moi.ten } : false;      // luuBo đặt số mới cho ảnh
     } else if (viec.loai === 'xoa') {
-      const ok = await hoi([tieu('Xoá ảnh ' + viec.ten), el('p', { class: 'ad-ghi', text: 'Xoá ảnh này khỏi bộ ảnh? (Ảnh vẫn còn trong lịch sử GitHub nếu cần lấy lại.)' })],
+      const ok = await hoi([tieu('Xoá ảnh ' + viec.ten),
+        el('p', { class: 'bo-canh', text: 'Ảnh này thuộc bộ ảnh cưới "' + (cd.ten || cd.id) + '": xoá là bỏ hẳn khỏi bộ, ở mọi trang (trang bộ ảnh, thẻ ở trang Sản phẩm).' }),
+        el('p', { class: 'ad-ghi', text: 'Không hiện lại được bằng nút "Ảnh đã xoá". Cần lấy lại thì tải ảnh lên lại, hoặc lấy trong lịch sử GitHub.' }),
+        el('div', { class: 'le-xem' }, el('img', { src: raw(`anh/chu-de/${boId}/${viec.ten}-nho.jpg`), alt: '', class: 'xa-xem' }))],
         [['Xoá ảnh', true, 'xoa'], ['Huỷ', false, 'phu']]);
       if (!ok) return false;
       E.xoa.push(E.anh[i].ten); E.anh.splice(i, 1);
@@ -248,24 +316,25 @@ async function songSong(ds, n, f) {
   await Promise.all(Array.from({ length: Math.min(n, ds.length) }, async () => { while (i < ds.length) await f(ds[i++]); }));
 }
 
-async function napKho() {
-  const sha = (await gh(`${R}/git/ref/heads/${G.nhanh}`)).object.sha;
+async function napKho(shaMoi) {             // shaMoi: commit vừa ghi (GitHub có khi trả nhánh cũ trong vài giây sau khi ghi)
+  const sha = shaMoi || (await gh(`${R}/git/ref/heads/${G.nhanh}`)).object.sha;
   const cay = await gh(`${R}/git/trees/${(await gh(`${R}/git/commits/${sha}`)).tree.sha}?recursive=1`);
   if (cay.truncated) throw new Error('Repo quá lớn, GitHub không trả đủ danh sách tệp');
   const tep = new Map();
   for (const x of cay.tree) {
     if (x.type !== 'blob' || !x.path.startsWith(GOC)) continue;
     const p = x.path.slice(GOC.length);
-    if (p.startsWith('anh/') || [TAM_TEP, THU_TU_TEP, PC_TEP, CHU_DE_TEP].includes(p)) tep.set(p, x.sha);
+    if (p.startsWith('anh/') || [TAM_TEP, THU_TU_TEP, PC_TEP, CHU_DE_TEP, AN_TEP].includes(p)) tep.set(p, x.sha);
   }
   const json = (p) => (tep.has(p) ? docBlob(tep.get(p)).then(JSON.parse) : Promise.resolve(null));
   const cacBo = [...tep.keys()].filter((p) => /^anh\/chu-de\/[\w-]+\/chu-de\.json$/.test(p));
-  const [coAnh, tam, thuTu, pc, cdCai, ...bo] = await Promise.all([json(CO_ANH_TEP), json(TAM_TEP), json(THU_TU_TEP), json(PC_TEP), json(CHU_DE_TEP), ...cacBo.map(json)]);
+  const [coAnh, tam, thuTu, pc, cdCai, an, ...bo] = await Promise.all([json(CO_ANH_TEP), json(TAM_TEP), json(THU_TU_TEP), json(PC_TEP), json(CHU_DE_TEP), json(AN_TEP), ...cacBo.map(json)]);
   bo.sort((a, b) => ngaySo(b) - ngaySo(a));
+  anCuoi = Array.isArray(an) ? an : [];
   return { sha, tep, coAnh: coAnh || {}, tam: tam || {}, thuTu: Array.isArray(thuTu) ? thuTu : [], pc: Array.isArray(pc) ? pc : [], cdCai: cdCai || {}, bo };
 }
-async function taiLai() {
-  if (!napDo) napDo = napKho().finally(() => (napDo = null));
+async function taiLai(shaMoi) {
+  if (!napDo || shaMoi) napDo = napKho(shaMoi).finally(() => (napDo = null));
   S = await napDo;
 }
 
@@ -290,7 +359,8 @@ async function commit(thongDiep, thay, tienDo) {
     const cay = await gh(`${R}/git/trees`, { method: 'POST', body: JSON.stringify({ base_tree: goc, tree: muc }) });
     const cm = await gh(`${R}/git/commits`, { method: 'POST', body: JSON.stringify({ message: thongDiep, tree: cay.sha, parents: [dau] }) });
     try { await gh(`${R}/git/refs/heads/${G.nhanh}`, { method: 'PATCH', body: JSON.stringify({ sha: cm.sha }) }); return cm.sha; }
-    catch (e) { if (e.status !== 422 || lan >= 2) throw e; }      // repo vừa có commit khác: làm lại trên bản mới
+    catch (e) { if (e.status !== 422 || lan >= 4) throw e; }      // repo vừa có commit khác: làm lại trên bản mới
+    await new Promise((r) => setTimeout(r, 700 * (lan + 1)));      // lưu liên tiếp: chờ GitHub cập nhật nhánh rồi mới thử lại
   }
 }
 
@@ -302,30 +372,36 @@ function loiGh(e) {
 }
 
 async function ghiLen(thongDiep, thay, sauKhi) {
-  if (dangLuu) return false;
+  if (dangLuu) { X.bao('Đang lưu thay đổi trước: đợi vài giây rồi thử lại.', true); return false; }
   dangLuu = true;
-  khung(tabMo).querySelectorAll('button, input, textarea').forEach((b) => (b.disabled = true));
+  const noi = tabMo;                                // admin có thể chuyển tab trong lúc lưu
+  khung(noi).querySelectorAll('button, input, textarea').forEach((b) => (b.disabled = true));
   try {
     const sha = await commit(thongDiep, thay, (i, n) => trangThai(`Đang tải tệp lên GitHub ${i}/${n}…`));
     if (sauKhi) sauKhi();
     trangThai('Đã lưu vào GitHub. Đang chờ dựng lại web…');
     X.bao('Đã lưu. Web tự cập nhật sau khoảng 2–3 phút.');
-    S = null; await taiLai();
+    S = null;
+    try { await taiLai(sha); } catch (e) { /* ĐÃ lưu xong, chỉ chưa đọc lại được (rớt mạng): vẫn là lưu thành công, lần sau tự đọc lại */ }
     theoDoi(sha);
     return true;
   } catch (e) { trangThai(''); loiGh(e); return false; }
   finally {
     dangLuu = false;
-    if (tabMo === 'web') khung('web').querySelectorAll('button, input, textarea, select').forEach((b) => (b.disabled = false));
+    if (noi === 'web') khung('web').querySelectorAll('button, input, textarea, select').forEach((b) => (b.disabled = false));
+    if (tabMo === 'web') { /* khung trang web giữ nguyên */ }
     else if (S) ve();
     else khung(tabMo).replaceChildren(el('p', { class: 'trong', text: 'Đã lưu nhưng chưa đọc lại được repo. Bấm lại tab này để tải lại.' }));
   }
 }
 
 /* trạng thái GitHub Actions của commit vừa lưu (cần quyền Actions: Read-only; không có thì chỉ báo chung) */
+let lanTheoDoi = 0;
 async function theoDoi(sha) {
+  const lan = ++lanTheoDoi;
   for (let i = 0; i < 80; i++) {
     await new Promise((r) => setTimeout(r, i ? 8000 : 4000));
+    if (lan !== lanTheoDoi) return;                 // đã có lần lưu mới hơn: chỉ báo trạng thái của lần đó
     let run;
     try { run = (await gh(`${R}/actions/runs?head_sha=${sha}&per_page=5`)).workflow_runs[0]; }
     catch (e) { trangThai('Đã lưu vào GitHub. Web tự cập nhật sau khoảng 2–3 phút.'); return; }
@@ -333,7 +409,8 @@ async function theoDoi(sha) {
     if (run.status !== 'completed') { trangThai('Đang dựng lại web và đưa lên mạng…'); continue; }
     if (run.conclusion === 'success') { trangThai('Web đã cập nhật xong. Mở web và tải lại trang để xem.'); return; }
     if (run.conclusion === 'cancelled') { trangThai('Lần dựng này được thay bằng lần lưu mới hơn.'); return; }
-    trangThai(['Dựng web bị lỗi (', el('a', { href: run.html_url, target: '_blank', rel: 'noopener', text: 'xem chi tiết trên GitHub' }), ').']);
+    trangThai(['Đã lưu vào GitHub nhưng web CHƯA cập nhật vì GitHub dựng bị lỗi (', el('a', { href: run.html_url, target: '_blank', rel: 'noopener', text: 'xem chi tiết' }),
+      '). Mở link đó bấm "Re-run jobs", hoặc lưu thêm một thay đổi bất kỳ để dựng lại.']);
     return;
   }
 }
@@ -425,7 +502,7 @@ async function xuLyThay(bm, m, tam) {               // m: { w, h (cỡ ảnh cũ
     c = cat(bm, 0, 0, bm.width, bm.height, Math.max(1, Math.round(bm.width * k)), Math.max(1, Math.round(bm.height * k)));
   } else {                                          // ảnh: cắt đúng tỉ lệ ảnh cũ quanh điểm admin chọn
     const v = vungCat(bm, m, tam);
-    const [W, H] = co(v.sw, v.sh, Math.max(m.w, m.h));
+    const [W, H] = co(v.sw, v.sh, m.canh);
     c = cat(bm, v.sx, v.sy, v.sw, v.sh, W, H, '#fff');
   }
   const lon = await sangBlob(c, m.png ? 'image/png' : 'image/jpeg', 0.85);
@@ -453,7 +530,7 @@ function hoi(con, nut) {            // nut: [[chữ, giá trị (hàm: gọi lú
   return new Promise((ok) => {
     const d = X.$('adHopThoai');
     let kq;
-    d.replaceChildren(...con, el('div', { class: 'yc-nut' }, nut.map(([chu, v, lop]) =>
+    d.replaceChildren(...con.filter(Boolean), el('div', { class: 'yc-nut' }, nut.map(([chu, v, lop]) =>
       el('button', { type: 'button', class: 'ad-nut ' + (lop || ''), onclick: () => { kq = typeof v === 'function' ? v() : v; d.close(); }, text: chu }))));
     d.onclose = () => ok(kq);
     d.showModal();
@@ -583,7 +660,7 @@ async function luuCd() {
   const du = { che_do: CD.che_do, chon: CD.che_do === 'chon' ? CD.chon : [], co_dinh: CD.che_do === 'co-dinh' ? CD.co_dinh : '', phut: CD.phut, giu_mau: !!CD.giu_mau };
   const ten = CHE_DO.find((x) => x[0] === du.che_do)[1].toLowerCase();
   const ok = await ghiLen('Admin: chủ đề web: ' + ten, [{ p: CHU_DE_TEP, suaChu: () => JSON.stringify(du, null, 1) + '\n' }], () => { S.cdCai = du; CD = null; });
-  if (ok) veCd();
+  if (ok && S) veCd();
 }
 
 function moSuaNgam(cd) {
@@ -627,7 +704,7 @@ function oPhongCach(dsChon) {          // các ô chọn phong cách (nguon/phon
       chon.sort((a, b) => S.pc.findIndex((x) => x.id === a) - S.pc.findIndex((x) => x.id === b));
       if (!dsChon) daDoi();
     });
-    return el('label', { class: 'pc-o', title: pc.mo || '' }, o, el('span', { text: pc.ten }));
+    return el('label', { class: 'pc-tick', title: pc.mo || '' }, o, el('span', { text: pc.ten }));
   }));
 }
 const truong = (nhan, o, ghi) => el('label', { class: 'bo-truong' }, el('span', { text: nhan }), o, ghi ? el('small', { text: ghi }) : null);
@@ -658,7 +735,7 @@ function veSua() {
         truong('Ngày đăng', oNhap('ngay', { maxlength: 10, placeholder: 'ngày/tháng/năm' }), 'Bộ mới nhất hiện đầu tiên.'),
         truong('Địa điểm', oNhap('dia_diem', { maxlength: 120, placeholder: 'VD: Nhà hàng …, Tiền Giang' }))),
       truong('Link bài Facebook', oNhap('nguon', { type: 'url', maxlength: 300, placeholder: 'https://www.facebook.com/loopproduction.vn/posts/…' })),
-      el('div', { class: 'bo-truong' }, el('span', { text: 'Phong cách' }), oPhongCach(), el('small', { text: 'Khách lọc bộ ảnh theo phong cách ở trang Sản phẩm. Chọn được nhiều phong cách.' })),
+      el('div', { class: 'bo-truong' }, el('span', { text: 'Phong cách' }), oPhongCach(), el('small', { text: 'Bộ ảnh hiện ở trang của những phong cách được chọn (mục Sản phẩm). Chọn được nhiều phong cách.' })),
       truong('Phim cưới', oNhap('video', { type: 'text', maxlength: 300, placeholder: 'Tải video lên ở tab "Sửa trang web" (mục Phim cưới), hoặc dán link Facebook / TikTok' })),
       truong('Câu chuyện', oNhap('loi', { maxlength: 3000 }, 4), 'Hiện ở đầu trang bộ ảnh và trên thẻ ở mục Sản phẩm.'),
       truong('Kể thêm', oNhap('bai', { maxlength: 8000 }, 5), 'Không bắt buộc. Mỗi đoạn cách nhau một dòng trống. Viết thật về ngày cưới giúp Google tìm thấy trang.')),
@@ -731,6 +808,8 @@ async function luuBo() {
     thay.push({ p: thu + a.ten + '.jpg', blob: a.moi.lon }, { p: thu + a.ten + '-nho.jpg', blob: a.moi.nho });
   }
   for (const t of E.xoa) for (const p of [thu + t + '.jpg', thu + t + '-nho.jpg']) if (S.tep.has(p)) thay.push({ p, xoa: true });
+  const anhThay = new Map(E.anh.filter((a) => a.thayCho).map((a) => [a.thayCho, `${id}/${a.ten}`]));
+  thay.push(...pcTheoAnh(new Map(E.xoa.map((t) => [`${id}/${t}`, anhThay.get(t) || null]))));
 
   const du = { ...E.goc, id, ten, nguon: E.nguon.trim(), ngay: E.ngay.trim(), loi: E.loi.trim(), bai: E.bai.trim(), dia_diem: E.dia_diem.trim() };
   if (!du.bai) delete du.bai;
@@ -759,10 +838,11 @@ async function luuBo() {
 
 async function xoaBo() {
   const cd = E.goc;
-  if (!confirm(`Xoá hẳn bộ ảnh "${cd.ten}" (${(cd.anh || []).length} ảnh) khỏi web?\nTrang của bộ ảnh, chủ đề màu và bài viết đi kèm (nếu có) sẽ biến mất. Ảnh vẫn còn trong lịch sử GitHub nếu cần lấy lại.`)) return;
+  if (!confirm(`Xoá hẳn bộ ảnh "${cd.ten}" (${(cd.anh || []).length} ảnh) khỏi web?\nTrang của bộ ảnh và chủ đề màu đi kèm sẽ biến mất. Ảnh vẫn còn trong lịch sử GitHub nếu cần lấy lại.`)) return;
   const thu = `anh/chu-de/${cd.id}/`;
   const thay = [...S.tep.keys()].filter((p) => p.startsWith(thu)).map((p) => ({ p, xoa: true }));
   thay.push({ p: TAM_TEP, sua: (cu) => { const o = cu || {}; Object.keys(o).forEach((k) => k.startsWith(thu) && delete o[k]); return jsonGon(o); } });
+  thay.push(...pcTheoAnh(new Map((cd.anh || []).map((a) => [`${cd.id}/${a[0]}`, null]))));
   await ghiLen(`Admin: xoá bộ ảnh "${cd.ten}"`, thay, () => { E = null; });
 }
 
@@ -774,11 +854,13 @@ function veLe() {
     ['Ảnh chia sẻ và ảnh khác', (a) => !a.chu_de && !a.tep.endsWith('.png'), 'Ảnh chia sẻ (chia-se.jpg) hiện khi gửi link web qua Zalo / Facebook, nên dùng ảnh ngang 1200×630.'],
     ['Logo', (a) => a.tep.endsWith('.png'), 'Logo nên là ảnh PNG nền trong suốt. Logo trắng dùng trên nền tối.'],
   ];
-  khung('le').replaceChildren(...nhom.map(([tieu, loc, ghi]) => {
+  const dauLe = el('div', { class: 'bo-dau' }, el('p', { class: 'ad-ghi', text: '"Xoá" là bỏ ảnh khỏi chỗ đang hiện trên web; tệp ảnh vẫn còn nên hiện lại được.' }),
+    el('button', { type: 'button', class: 'ad-nut phu', onclick: () => hienLaiAnh().catch((e) => X.bao(e.message, true)), text: 'Ảnh đã xoá (' + anCuoi.length + ')' }));
+  khung('le').replaceChildren(dauLe, ...nhom.map(([tieu, loc, ghi]) => {
     const con = ds.filter(loc);
     return con.length ? el('div', { class: 'ad-khoi' }, el('h3', { text: tieu }), el('p', { class: 'ad-ghi', text: ghi }),
       el('div', { class: 'le-luoi' }, con.map(theLe))) : null;
-  }));
+  }).filter(Boolean));
 }
 
 function theLe(a) {
@@ -794,22 +876,40 @@ function theLe(a) {
     el('div', { class: 'yc-nut' },
       el('button', { type: 'button', class: 'ad-nut', onclick: () => chon.click(), text: 'Thay ảnh' }),
       !png ? el('button', { type: 'button', class: 'ad-nut phu', title: tam ? 'Đã chọn tâm' : 'Chưa chọn tâm', onclick: () => suaTamLe(a, raw(xem), tam), text: tam ? 'Tâm ảnh ◎' : 'Chọn tâm' }) : null,
+      conHien(a.ma).length ? el('button', { type: 'button', class: 'ad-nut xoa', title: 'Bỏ ảnh khỏi trang web', onclick: () => xoaCho(conHien(a.ma).map((x) => x.id), raw(xem), a.ma).catch((e) => X.bao(e.message, true)), text: 'Xoá' }) : null,
       chon));
 }
 
+/* ảnh của trang thuộc "Bộ ảnh mẫu": khách có luôn thấy không, tuỳ cách chọn chủ đề đang đặt -> câu nhắc (null: luôn thấy) */
+function nhacChuDe(a) {
+  if (!a.chu_de) return null;
+  const c = { che_do: 'ngau-nhien', chon: [], co_dinh: '', giu_mau: true, ...S.cdCai };
+  const o = ' Muốn mọi khách luôn thấy ảnh này: tab "Chủ đề web" → "Cố định một bộ" → "Bộ ảnh mẫu".';
+  if (c.che_do === 'co-dinh' && c.co_dinh === 'mau' && c.giu_mau) return null;
+  if (!c.giu_mau || c.che_do === 'co-dinh' || (c.che_do === 'chon' && !c.chon.includes('mau'))) return 'Web đang KHÔNG dùng "Bộ ảnh mẫu" nên khách sẽ không thấy ảnh này.' + o;
+  const n = c.che_do === 'chon' ? c.chon.length : S.bo.length + 1;
+  if (n < 2) return null;
+  return `Ảnh này thuộc "Bộ ảnh mẫu", 1 trong ${n} chủ đề web đang đổi ${c.che_do === 'theo-ngay' ? 'theo ngày' : 'ngẫu nhiên theo lượt khách'}: khách chỉ thấy ảnh khi vào trúng chủ đề này (xem thử: mở web với đuôi ?chu-de=mau).` + o;
+}
+
+/* -> đường dẫn xem trước của ảnh đã cắt nếu đã lưu, null nếu huỷ / không lưu được */
 async function thayAnh(a, file) {
   const png = a.tep.endsWith('.png');
   const m = { png, nho: S.tep.has(`anh/${a.ma}-nho.jpg`) };
   const c = S.coAnh[a.ma] || a.co;
   [m.w, m.h] = c || (await kichThuoc(raw(a.tep)));
+  m.canh = a.chu_de ? Math.max(m.w, m.h, CO_LON) : Math.max(m.w, m.h);     // thay bằng ảnh nhỏ rồi thay lại ảnh lớn: không bị giữ cỡ nhỏ
   const bm = await moFile(file);
   const nguon = URL.createObjectURL(file);
-  let tam = [0.5, 0.5], ok;
+  const chuDe = nhacChuDe(a);
+  const nhac = [a.dung.length ? el('p', { class: 'ad-ghi', text: 'Ảnh này đang dùng ở: ' + a.dung.join(', ') + '. Thay một lần là đổi ở mọi chỗ dùng nó (một trang có thể dùng ở vài mục).' }) : null,
+    chuDe ? el('p', { class: 'bo-canh', text: chuDe }) : null];
+  let tam = [0.5, 0.5], ok, kq;
   try {
     if (png) {
       ok = await hoi([el('h3', { text: 'Thay ' + a.tep.replace('anh/', '') }),
         el('p', { class: 'ad-ghi', text: 'Logo mới giữ nền trong suốt, thu nhỏ vừa khung logo cũ (' + m.w + '×' + m.h + ').' }),
-        el('div', { class: 'le-xem png' }, el('img', { src: nguon, alt: '' }))], [['Lưu lên web', true], ['Huỷ', false, 'phu']]);
+        ...nhac.filter(Boolean), el('div', { class: 'le-xem png' }, el('img', { src: nguon, alt: '' }))], [['Lưu lên web', true], ['Huỷ', false, 'phu']]);
     } else {                                        // chọn vùng cắt: khung sáng = phần giữ lại, bấm vào ảnh để dời khung
       const khungCat = el('span', { class: 'cat-khung' });
       const dat = () => {
@@ -819,22 +919,77 @@ async function thayAnh(a, file) {
       const img = el('img', { src: nguon, alt: '' });
       const vung = el('div', { class: 'tam-khung', onclick: (ev) => { const r = img.getBoundingClientRect(); tam = [(ev.clientX - r.left) / r.width, (ev.clientY - r.top) / r.height]; dat(); } }, img, khungCat);
       dat();
-      const v = vungCat(bm, m, tam), [W, H] = co(v.sw, v.sh, Math.max(m.w, m.h));
+      const v = vungCat(bm, m, tam), [W, H] = co(v.sw, v.sh, m.canh);
       ok = await hoi([el('h3', { text: 'Thay ' + a.tep.replace('anh/', '') }),
         el('p', { class: 'ad-ghi', text: `Vị trí này cần ảnh tỉ lệ ${m.w}×${m.h}: khung sáng là phần được giữ lại. Bấm vào ảnh để dời khung tới chỗ quan trọng (khuôn mặt).` }),
         Math.max(W, H) < Math.max(m.w, m.h) * 0.6 ? el('p', { class: 'bo-canh', text: `Ảnh mới chỉ còn ${W}×${H} sau khi cắt, nhỏ hơn nhiều so với ảnh cũ: có thể bị mờ khi hiện to. Nên chọn ảnh lớn hơn hoặc cùng hướng (ngang / dọc) với ảnh cũ.` }) : null,
-        vung], [['Lưu lên web', true], ['Huỷ', false, 'phu']]);
+        ...nhac.filter(Boolean), vung], [['Lưu lên web', true], ['Huỷ', false, 'phu']]);
     }
-    if (!ok) return;
+    if (!ok) return null;
     trangThai('Đang xử lý ảnh…');
-    var kq = await xuLyThay(bm, m, tam);
+    kq = await xuLyThay(bm, m, tam);
     trangThai('');
   } finally { URL.revokeObjectURL(nguon); bm.close(); }
   const thay = [{ p: a.tep, blob: kq.lon }];
   if (kq.nho) thay.push({ p: `anh/${a.ma}-nho.jpg`, blob: kq.nho });
   if (S.coAnh[a.ma]) thay.push({ p: CO_ANH_TEP, sua: (cu) => { const o = cu || {}; o[a.ma] = [kq.W, kq.H]; return JSON.stringify(o, null, 0); } });
   if (!png) thay.push({ p: TAM_TEP, sua: (cu) => vaTam(cu, { ['anh/' + a.ma]: null, ['anh/' + a.ma + '#khong']: null }) });
-  await ghiLen('Admin: thay ảnh ' + a.tep, thay);
+  return (await ghiLen('Admin: thay ảnh ' + a.tep, thay)) ? URL.createObjectURL(kq.lon) : null;
+}
+
+/* ---------- XOÁ ẢNH KHỎI TRANG ----------
+   Xoá = thôi hiện ảnh ở một vị trí (LOOP_WEB.cho_anh do xay.py ghi), không xoá tệp: ảnh còn dùng ở chỗ khác và hiện lại được. */
+const CHO = () => (window.LOOP_WEB || {}).cho_anh || [];
+const moTaCho = (c) => c.ten + ' · ' + (c.trang.length > 3 ? c.trang.length + ' trang (' + c.trang.slice(0, 2).join(', ') + '…)' : c.trang.join(', '));
+const conHien = (ma) => CHO().filter((c) => c.ma === ma && !anCuoi.some((x) => x.id === c.id));
+
+/* xoá ảnh ở các vị trí ids; nhiều vị trí thì cho chọn. -> true nếu đã lưu */
+async function xoaCho(ids, xem, maAnh) {
+  const ds = ids.filter((id) => !anCuoi.some((x) => x.id === id)).map((id) => CHO().find((c) => c.id === id) || { id, ma: maAnh || '', ten: 'Ảnh', trang: ['trang này'] });
+  if (!ds.length) throw new Error('Ảnh này đã được xoá rồi: web đang cập nhật.');
+  const chon = new Set(ds.map((c) => c.id));
+  const ok = await hoi([el('h3', { text: 'Xoá ảnh' + (ds.length === 1 ? ' · ' + ds[0].ten : '') }),
+    ds.length === 1 ? el('p', { class: 'ad-ghi', text: 'Bỏ ảnh này khỏi: ' + moTaCho(ds[0]) + '.' })
+      : el('div', { class: 'xa-ds' }, el('p', { class: 'ad-ghi', text: 'Ảnh đang hiện ở các chỗ sau. Bỏ đánh dấu chỗ muốn giữ lại:' }), ds.map((c) => {
+        const o = el('input', { type: 'checkbox', checked: true });
+        o.addEventListener('change', () => (o.checked ? chon.add(c.id) : chon.delete(c.id)));
+        return el('label', {}, o, ' ' + moTaCho(c));
+      })),
+    ds.some((c) => c.dt) ? el('p', { class: 'bo-canh', text: 'Xoá ảnh bìa là bỏ cả slide đó: ảnh ngang (máy tính) và ảnh dọc (điện thoại).' }) : null,
+    el('p', { class: 'ad-ghi', text: 'Vị trí này được bỏ ở mọi chủ đề web. Tệp ảnh vẫn còn: bấm "Ảnh đã xoá" để hiện lại bất cứ lúc nào.' }),
+    xem ? el('div', { class: 'le-xem' }, el('img', { src: xem, alt: '', class: 'xa-xem' })) : null],
+  [['Xoá ảnh', true, 'xoa'], ['Huỷ', false, 'phu']]);
+  if (!ok) return false;
+  const xoa = ds.filter((c) => chon.has(c.id));
+  if (!xoa.length) { X.bao('Chưa chọn chỗ nào để xoá.', true); return false; }
+  const bia = CHO().filter((c) => c.id.startsWith('bia-'));
+  if (xoa.some((c) => c.id.startsWith('bia-')) && bia.length && bia.every((c) => xoa.includes(c) || anCuoi.some((x) => x.id === c.id))) {
+    X.bao('Trang chủ cần ít nhất một ảnh bìa: hãy thay ảnh này thay vì xoá.', true); return false;
+  }
+  const them = (cu) => {
+    const o = Array.isArray(cu) ? [...cu] : [];
+    for (const c of xoa) if (!o.some((x) => x.id === c.id)) o.push({ id: c.id, ma: c.ma, cho: moTaCho(c) });
+    return o;
+  };
+  return ghiLen('Admin: xoá ảnh ' + xoa.map((c) => c.ten).join(', '), [{ p: AN_TEP, sua: (cu) => JSON.stringify(them(cu), null, 1) + '\n' }],
+    () => { anCuoi = them(anCuoi); });
+}
+
+async function hienLaiAnh() {                   // danh sách ảnh đã xoá -> chọn để hiện lại. -> true nếu đã lưu
+  if (!S) await taiLai();
+  if (!anCuoi.length) { X.bao('Chưa xoá ảnh nào khỏi trang.'); return false; }
+  const chon = new Set();
+  const ok = await hoi([el('h3', { text: 'Ảnh đã xoá khỏi trang (' + anCuoi.length + ')' }),
+    el('p', { class: 'ad-ghi', text: 'Đánh dấu ảnh muốn hiện lại đúng chỗ cũ.' }),
+    el('div', { class: 'xa-luoi' }, anCuoi.map((x) => {
+      const o = el('input', { type: 'checkbox' }), nho = `anh/${x.ma}-nho.jpg`, p = S.tep.has(nho) ? nho : `anh/${x.ma}.jpg`;
+      o.addEventListener('change', () => (o.checked ? chon.add(x.id) : chon.delete(x.id)));
+      return el('label', {}, el('div', { class: 'le-anh' }, S.tep.has(p) ? hinh(p) : null), el('span', {}, o, ' ' + (x.cho || x.id) + (CHO().some((c) => c.id === x.id) ? '' : ' (mục chứa ảnh này có thể đã bị xoá)')));
+    }))], [['Hiện lại ảnh đã chọn', true], ['Đóng', false, 'phu']]);
+  if (!ok) return false;
+  if (!chon.size) { X.bao('Chưa đánh dấu ảnh nào.', true); return false; }
+  const bot = (cu) => (Array.isArray(cu) ? cu : []).filter((x) => !chon.has(x.id));
+  return ghiLen('Admin: hiện lại ' + chon.size + ' ảnh đã xoá', [{ p: AN_TEP, sua: (cu) => JSON.stringify(bot(cu), null, 1) + '\n' }], () => { anCuoi = bot(anCuoi); });
 }
 
 async function suaTamLe(a, url, tam) {

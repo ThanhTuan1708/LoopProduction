@@ -1,17 +1,82 @@
 [
  {
   "id": "tuoi-vui",
-  "ten": "Tươi vui · Rộn ràng",
-  "mo": "Tiếng cười không ngớt, hội bạn quậy hết mình, những khoảnh khắc tự nhiên và đầy năng lượng."
+  "duong": "vui-ve-hoat-nao",
+  "ten": "Vui vẻ · Hoạt náo",
+  "mo": "Pháo giấy tung trời, hội bạn quậy hết mình, cô dâu chú rể đeo kính đen nhảy tới cuối tiệc.",
+  "anh": [
+   "tu-thoi-hong-phuc/21",
+   "khoanh-khac-vo-gia/24",
+   "nhom-ban-than/16",
+   "khoanh-khac-vo-gia/31",
+   "nhom-ban-than/33",
+   "tu-thoi-hong-phuc/12",
+   "khoanh-khac-vo-gia/45",
+   "tu-thoi-hong-phuc/35",
+   "nhom-ban-than/39",
+   "tu-thoi-hong-phuc/11",
+   "nhom-ban-than/21",
+   "huy-hoa-bao-tram/08"
+  ]
+ },
+ {
+  "id": "nhe-nhang",
+  "duong": "nhe-nhang-lang-man",
+  "ten": "Nhẹ nhàng · Lãng mạn",
+  "mo": "Hoa hồng phấn, voan trắng, một nụ hôn khẽ lên tay. Khung hình trong trẻo, mềm và chậm rãi.",
+  "anh": [
+   "phien-ban-dep-nhat/50",
+   "tu-hom-nay-la-gia-dinh/20",
+   "quen-tu-19-tuoi/52",
+   "phien-ban-dep-nhat/31",
+   "quen-tu-19-tuoi/45",
+   "bao-chau-viktor/09",
+   "tu-hom-nay-la-gia-dinh/16",
+   "bao-chau-viktor/29",
+   "phien-ban-dep-nhat/19",
+   "quen-tu-19-tuoi/08",
+   "bao-chau-viktor/49",
+   "tu-hom-nay-la-gia-dinh/04"
+  ]
  },
  {
   "id": "am-ap",
+  "duong": "am-ap-gia-dinh",
   "ten": "Ấm áp · Gia đình",
-  "mo": "Lễ gia tiên, cái ôm của bố mẹ, giọt nước mắt hạnh phúc: gần gũi và đong đầy tình thân."
+  "mo": "Ông hôn má cháu gái, mẹ cài lại hoa tai, ba quay đi lau nước mắt. Cả nhà ở trong từng khung hình.",
+  "anh": [
+   "chuyen-tinh-15-nam/09",
+   "tu-hom-nay-la-gia-dinh/08",
+   "muoi-ba-nam/17",
+   "muoi-ba-nam/27",
+   "chuyen-tinh-15-nam/05",
+   "muoi-ba-nam/10",
+   "huy-hoa-bao-tram/07",
+   "chuyen-tinh-15-nam/50",
+   "huy-hoa-bao-tram/12",
+   "muoi-ba-nam/16",
+   "chuyen-tinh-15-nam/21",
+   "tu-hom-nay-la-gia-dinh/03"
+  ]
  },
  {
   "id": "sang-trong",
+  "duong": "sang-trong-tinh-te",
   "ten": "Sang trọng · Tinh tế",
-  "mo": "Khung hình chỉn chu, ánh sáng lộng lẫy, tiệc cưới đẳng cấp: đẹp như một tạp chí cưới."
+  "mo": "Sảnh tiệc ngập ánh đèn, tà váy trải dài trên bậc thềm, từng khung hình chỉn chu như bìa tạp chí.",
+  "anh": [
+   "chuyen-tinh-15-nam/42",
+   "khoanh-khac-vo-gia/57",
+   "phien-ban-dep-nhat/43",
+   "bao-chau-viktor/31",
+   "phien-ban-dep-nhat/36",
+   "bao-chau-viktor/34",
+   "khoanh-khac-vo-gia/33",
+   "chuyen-tinh-15-nam/03",
+   "chuyen-tinh-15-nam/30",
+   "bao-chau-viktor/03",
+   "khoanh-khac-vo-gia/53",
+   "phien-ban-dep-nhat/34"
+  ]
  }
 ]

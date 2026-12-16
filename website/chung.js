@@ -32,7 +32,7 @@
   /* XEM ẢNH LỚN ngay trên trang (album "Tất cả khoảnh khắc" + dải Gallery):
      trước đây chạm ảnh là rời trang, mở tệp JPG trơn (điện thoại: màn hình đen, không có nút quay lại).
      Giờ: mở khung xem, vuốt / phím ← → để chuyển ảnh, nút Back của điện thoại là đóng. */
-  var nhom = document.querySelectorAll('.luoi-tat, .bo-anh .dai, .bai-nd');
+  var nhom = document.querySelectorAll('.luoi-tat, .bo-anh .dai');
   if (nhom.length) {
     var hop = document.createElement('div');
     hop.className = 'xem'; hop.id = 'xemAnh'; hop.hidden = true;
@@ -46,8 +46,23 @@
     var anhLon = hop.querySelector('img'), chuThich = hop.querySelector('figcaption'), dem = hop.querySelector('.xem-dem');
     var ds = [], vt = 0, daDay = false, nutTruoc = null;
 
+    /* xem hết ảnh của một đám cưới / phong cách: tấm cuối là gợi ý phong cách khác (chép khối .pc-khac cuối trang) */
+    var khac = document.querySelector('.pc-khac .pc-cua'), het = null;
+    if (khac) {
+      het = document.createElement('div'); het.className = 'xem-het'; het.hidden = true;
+      het.innerHTML = '<p>Bạn đã xem hết ảnh. Thử ngắm phong cách khác nhé!</p><button type="button">Xem lại từ đầu</button>';
+      het.querySelector('button').onclick = function () { hien(0); };
+      hop.insertBefore(het, hop.firstChild);
+    }
     var hien = function (i) {
-      vt = (i + ds.length) % ds.length;
+      vt = i < 0 ? ds.length - 1 : i % (ds.length + (het ? 1 : 0));
+      var laHet = vt === ds.length;
+      hop.querySelector('figure').hidden = laHet;
+      if (het) het.hidden = !laHet;
+      if (laHet) {
+        if (!het.querySelector('.pc-cua')) { het.insertBefore(khac.cloneNode(true), het.querySelector('button')); het.querySelector('.pc-cua').classList.add('thay'); }
+        dem.textContent = 'Hết ảnh'; return;
+      }
       var a = ds[vt], nho = a.querySelector('img');
       anhLon.classList.remove('xong');
       anhLon.src = nho.currentSrc || nho.src;             // hiện ngay ảnh nhỏ đã tải, rồi thay bằng ảnh lớn
@@ -56,6 +71,10 @@
       lon.src = a.href;
       anhLon.alt = nho.alt || '';
       chuThich.textContent = (nho.alt || '').replace(/ – Loop Production$/, '');
+      if (a.getAttribute('data-trang')) {                 // ảnh ở trang phong cách: dẫn về trọn bộ ảnh
+        var lk = document.createElement('a'); lk.href = a.getAttribute('data-trang'); lk.textContent = 'Xem trọn bộ ảnh';
+        chuThich.append(' · ', lk);
+      }
       dem.textContent = (vt + 1) + ' / ' + ds.length;
       [ds[vt - 1], ds[vt + 1]].forEach(function (b) { if (b) (new Image()).src = b.href; });   // tải trước ảnh kề bên
     };
@@ -119,8 +138,9 @@
     var den = function (i) {
       hinh[cur].classList.remove('hien'); dot.children[cur].classList.remove('hien');
       cur = (i + hinh.length) % hinh.length;
+      for (var n = 0; n < hinh.length && !hinh[cur].isConnected; n++) cur = (cur + 1) % hinh.length;      // slide vừa xoá trong /admin/
       hinh[cur].classList.add('hien'); dot.children[cur].classList.add('hien');
-      clearTimeout(hen); hen = setTimeout(function () { den(cur + 1); }, 6000);
+      clearTimeout(hen); hen = setTimeout(function () { den(document.body.classList.contains('sua-bat') ? cur : cur + 1); }, 6000);   // đang sửa trong /admin/: đứng yên
     };
     den(0);
   }
@@ -162,9 +182,126 @@
     addEventListener('keydown', function (e) { if (e.key === 'Escape' && !mxh.hidden) { datMxh(false); mxhNut.focus(); } });
   }
 
-  /* VIDEO (trang chủ, trang Sản phẩm): 2 tab TikTok / Facebook, mỗi tab hiện dần (nút "Xem thêm").
-     Danh sách: data-video (xay.py: VIDEO, đã bỏ YouTube)
-     + video admin thêm (window.LOOP_VIDEO_THEM, nếu có Firebase) đứng đầu. */
+  /* lưới ảnh: hàng cuối đã gần đầy thì kéo cho bằng mép phải, chỉ có một hai ảnh thì giữ nguyên cỡ */
+  var luoiAnh = document.querySelectorAll('.luoi-tat[data-co-dinh]');
+  var canHangCuoi = function () {
+    luoiAnh.forEach(function (l) {
+      l.classList.remove('day');
+      var a = l.lastElementChild, k = l.getBoundingClientRect();
+      if (a && k.width) l.classList.toggle('day', (a.getBoundingClientRect().right - k.left) / k.width > .72);
+    });
+  };
+  if (luoiAnh.length) { canHangCuoi(); addEventListener('resize', canHangCuoi); }
+
+  /* các nút liên hệ nổi tạm ẩn khi nằm đè lên ô / ảnh phong cách, ảnh đoán phong cách và dòng kết quả (che mất chữ, bấm nhầm), cuộn qua là hiện lại */
+  var noiLh = $('noi'), cacCua = document.querySelectorAll('.pc-cua, .pc-bia, .pc-cac-tam, .pc-kq'), catNoi = null;
+  if (noiLh && cacCua.length) {
+    catNoi = function () {
+      var duoi = innerHeight - 10, tren = duoi - noiLh.offsetHeight, n = noiLh.getBoundingClientRect();
+      noiLh.classList.toggle('cat', [].some.call(cacCua, function (c) { var r = c.getBoundingClientRect(); return r.bottom > tren && r.top < duoi && r.right > n.left && r.left < n.right; }));
+    };
+    catNoi(); setTimeout(function () { noiLh.classList.add('muot'); }, 60);       // lần đầu ẩn ngay, không loé lên
+    addEventListener('scroll', catNoi, { passive: true }); addEventListener('resize', catNoi); addEventListener('load', catNoi);
+  }
+
+  /* PHONG CÁCH (trang Sản phẩm, trang từng phong cách, cuối trang bộ ảnh) */
+  var cacO = Array.prototype.slice.call(document.querySelectorAll('.pc-o'));
+  if (cacO.length) {
+    var dangSuaWeb = function () { return document.body.classList.contains('sua-bat'); };      // đang sửa trong /admin/
+    /* link cũ /san-pham/#pc=<mã> -> trang của phong cách */
+    var pcCu = /#pc=([\w-]+)/.exec(location.hash), oCu = pcCu && document.querySelector('.pc-vao .pc-o[data-pc="' + pcCu[1] + '"]');
+    if (oCu) location.replace(oCu.href);
+
+    /* nhớ trong lượt xem này: phong cách đang theo dõi + đã xem -> cuối trang gợi ý phong cách chưa xem trước */
+    var nhoPc = { xem: [], dang: '' }, biaPc = document.querySelector('.pc-bia[data-pc]');
+    try { nhoPc = JSON.parse(sessionStorage.getItem('loop-phong-cach')) || nhoPc; } catch (e) {}
+    if (biaPc) {
+      nhoPc.dang = biaPc.getAttribute('data-pc');
+      if (nhoPc.xem.indexOf(nhoPc.dang) < 0) nhoPc.xem.push(nhoPc.dang);
+      try { sessionStorage.setItem('loop-phong-cach', JSON.stringify(nhoPc)); } catch (e) {}
+    }
+    var oAn = document.querySelector('.pc-khac .pc-o[hidden]'), oDang = document.querySelector('.pc-khac .pc-o[data-pc="' + nhoPc.dang + '"]');
+    if (oAn && oDang && document.querySelector('.pc-bo a[href="' + oDang.getAttribute('href') + '"]')) { oAn.hidden = false; oDang.hidden = true; }
+    cacO.forEach(function (o) {
+      if (nhoPc.xem.indexOf(o.getAttribute('data-pc')) < 0) return;
+      var da = document.createElement('span'); da.className = 'pc-da'; da.textContent = ' · đã xem'; o.querySelector('.pc-so').append(da);
+      if (o.closest('.pc-khac')) o.parentNode.appendChild(o);
+    });
+
+    /* ô tự đổi ảnh: lần lượt từng ô (2 vòng rồi đứng yên), rê chuột thì ô đó lật nhanh */
+    var doiAnh = function (o, ve) {
+      var ds = Array.prototype.filter.call(o.querySelectorAll('.pc-anh img'), function (i) { return i.complete && i.naturalWidth; }), cu = o._vt || 0;
+      if (ds.length < 2) return;
+      var moi = o._vt = ve === 0 ? 0 : (cu + 1) % ds.length;
+      if (moi) ds[moi].classList.add('hien');
+      setTimeout(function () { if (o._vt === moi) ds.forEach(function (i, j) { if (j !== moi) i.classList.remove('hien'); }); }, moi ? 900 : 0);
+    };
+    var it = matchMedia('(prefers-reduced-motion: reduce)').matches || (navigator.connection && navigator.connection.saveData);
+    if (!it && 'IntersectionObserver' in window) {
+      var napO = function (o) {
+        var k = o.querySelector('.pc-anh'); if (o._nap) return; o._nap = true;
+        (k.getAttribute('data-them') || '').split('|').filter(Boolean).forEach(function (t) {
+          var p = t.split(' '), i = document.createElement('img');
+          i.alt = ''; i.decoding = 'async'; i.style.objectPosition = p[1] + '% ' + p[2] + '%'; i.src = p[0]; k.appendChild(i);
+        });
+      };
+      var batDauO = function () {
+        var io2 = new IntersectionObserver(function (ds) { ds.forEach(function (d) { d.target._trong = d.isIntersecting; if (d.isIntersecting) napO(d.target); }); }, { threshold: .3 });
+        cacO.forEach(function (o) {
+          io2.observe(o);
+          if (!matchMedia('(hover: hover)').matches) return;
+          o.addEventListener('mouseenter', function () { clearInterval(o._lat); o._re = true; o._lat = setInterval(function () { if (!dangSuaWeb()) doiAnh(o); }, 950); });
+          o.addEventListener('mouseleave', function () { clearInterval(o._lat); o._re = false; doiAnh(o, 0); });
+        });
+        var luot = 0;
+        setInterval(function () {
+          if (document.hidden || dangSuaWeb()) return;
+          var ds = cacO.filter(function (o) { return o._trong && !o._re && !o.hidden && (o._lan || 0) < 6; });
+          if (!ds.length) return;
+          var o = ds[luot++ % ds.length]; o._lan = (o._lan || 0) + 1; doiAnh(o);
+        }, 1900);
+      };
+      if (document.readyState === 'complete') batDauO(); else addEventListener('load', batDauO);
+    }
+
+    /* "Chưa chắc mình hợp phong cách nào?": đếm ảnh khách chạm theo phong cách */
+    var doan = document.querySelector('.pc-doan');
+    if (doan) {
+      doan.hidden = false;
+      var kq = doan.querySelector('.pc-kq'), cacTam = Array.prototype.slice.call(doan.querySelectorAll('.pc-tam'));
+      var tinh = function () {
+        var dem = {}, cao = 0;
+        cacTam.forEach(function (t) { if (t.getAttribute('aria-pressed') === 'true') { var m = t.getAttribute('data-pc'); dem[m] = (dem[m] || 0) + 1; cao = Math.max(cao, dem[m]); } });
+        var nhat = cacO.filter(function (o) { return o.closest('.pc-vao') && cao && dem[o.getAttribute('data-pc')] === cao; });
+        kq.replaceChildren();
+        if (!nhat.length) return;
+        if (nhat.length > 2) { kq.textContent = 'Gu của bạn khá rộng: chọn thêm một tấm nữa nhé.'; return; }
+        kq.append(nhat.length > 1 ? 'Bạn hợp cả ' : 'Bạn nghiêng về ');
+        nhat.forEach(function (o, i) {
+          var a = document.createElement('a'); a.href = o.href; a.textContent = o.querySelector('.pc-ten').textContent.replace(/\s+/g, ' ').trim();
+          if (i) kq.append(' lẫn ');
+          kq.append(a);
+        });
+      };
+      cacTam.forEach(function (t) { t.addEventListener('click', function () { t.setAttribute('aria-pressed', t.getAttribute('aria-pressed') === 'true' ? 'false' : 'true'); tinh(); if (catNoi) catNoi(); }); });
+    }
+  }
+  /* chuyển cảnh giữa các trang (CHUYEN_CANH trong xay.py): bấm ô phong cách / thẻ bộ ảnh thì ô đó phóng to thành ảnh đầu của
+     trang sau, bấm Quay lại thì ảnh thu về đúng ô đó; đi bằng link khác chỉ mờ dần */
+  var oLon = null, datTen = function (sel, ten) { document.querySelectorAll(sel).forEach(function (x) { x.style.viewTransitionName = ten; }); };
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('.pc-o, .dc');
+    oLon = a && (a.classList.contains('dc') ? a.querySelector('.o-anh') : a);
+  });
+  addEventListener('pageswap', function (e) {
+    if (!e.viewTransition) return;
+    var lui = e.activation && e.activation.navigationType === 'traverse';
+    datTen('.pc-o, .dc .o-anh', '');
+    datTen('.pc-bia, .banner', lui && scrollY < innerHeight ? '' : 'none');
+    if (oLon && !lui) oLon.style.viewTransitionName = 'pc-lon';
+  });
+
+  /* PHIM CƯỚI của bộ ảnh: ảnh bìa của bộ + nút phát; bấm mới tải tệp video (.mp4) hoặc Facebook / TikTok */
   var loaiVideo = function (url) {
     var m;
     if ((m = /tiktok\.com\/.*\/video\/(\d+)/.exec(url))) return { nhom: 'tiktok', id: m[1] };
@@ -172,86 +309,6 @@
     if (/facebook\.com|fb\.watch/.test(url)) return { nhom: 'facebook', doc: /\/reel/.test(url) };
     return null;
   };
-  var khungVideo = function (v) {
-    var url = typeof v === 'string' ? v : v.url, ten = typeof v === 'string' ? '' : (v.ten || ''), l = loaiVideo(url);
-    if (!l) return null;
-    var d = document.createElement('div'), f;
-    d.className = 'vd vd-' + l.nhom + (l.nhom === 'tiktok' || l.doc ? ' doc' : '');
-    var iframe = function (src) {
-      f = document.createElement('iframe'); f.src = src; f.loading = 'lazy'; f.title = ten || 'Video Loop Production';
-      f.allow = 'autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share; fullscreen'; f.allowFullscreen = true;
-      return f;
-    };
-    // ảnh bìa + nút phát: bấm mới tải trình phát (trang nhẹ, và vẫn xem được ảnh bìa nếu trình phát của mạng xã hội lỗi)
-    var bia = function (src, duPhong, phat) {
-      var nut = document.createElement('button');
-      nut.type = 'button'; nut.className = 'vd-bia'; nut.setAttribute('aria-label', 'Phát video: ' + (ten || l.nhom));
-      var anh = document.createElement('img'); anh.alt = ''; anh.loading = 'lazy'; anh.decoding = 'async';
-      if (duPhong) anh.onerror = function () { anh.onerror = null; anh.src = duPhong; };
-      anh.src = src;
-      nut.appendChild(anh); nut.insertAdjacentHTML('beforeend', '<span class="vd-phat" aria-hidden="true"></span>');
-      nut.onclick = function () { nut.replaceWith(iframe(phat)); };
-      d.appendChild(nut);
-    };
-    if (l.nhom === 'tiktok') {
-      var phatTT = 'https://www.tiktok.com/player/v1/' + l.id + '?autoplay=1&description=1&music_info=0&rel=0';
-      if (v.bia) bia(v.bia, null, phatTT); else d.appendChild(iframe(phatTT.replace('autoplay=1&', '')));
-    }
-    else d.appendChild(iframe('https://www.facebook.com/plugins/video.php?show_text=false&width=560&href=' + encodeURIComponent(url)));
-    var duoi = document.createElement('p');
-    if (ten) { var t = document.createElement('span'); t.textContent = ten; duoi.appendChild(t); }
-    var mo = document.createElement('a'); mo.href = url; mo.target = '_blank'; mo.rel = 'noopener';
-    mo.textContent = l.nhom === 'tiktok' ? 'TikTok ↗' : 'Facebook ↗';
-    duoi.appendChild(mo); d.appendChild(duoi);
-    return d;
-  };
-  var nhomVd = 'tiktok', soVd = {}, BUOC = { tiktok: 4, facebook: 4 };
-  var veVideo = function () {
-    var ds = $('dsVideo'); if (!ds) return;
-    var cac = [];
-    try { cac = JSON.parse(ds.getAttribute('data-video') || '[]'); } catch (e) {}
-    cac = (window.LOOP_VIDEO_THEM || []).concat(cac);
-    var nhom = cac.filter(function (v) { var l = loaiVideo(typeof v === 'string' ? v : v.url); return l && l.nhom === nhomVd; });
-    var so = soVd[nhomVd] || BUOC[nhomVd];
-    ds.className = 'ds-video ds-' + nhomVd;
-    ds.innerHTML = '';
-    nhom.slice(0, so).forEach(function (v) { var k = khungVideo(v); if (k) ds.appendChild(k); });
-    if ($('themVideo')) $('themVideo').parentNode.hidden = nhom.length <= so;
-    document.querySelectorAll('.vd-tab button').forEach(function (b) {
-      var co = cac.some(function (v) { var l = loaiVideo(typeof v === 'string' ? v : v.url); return l && l.nhom === b.getAttribute('data-nhom'); });
-      b.hidden = !co; b.setAttribute('aria-selected', b.getAttribute('data-nhom') === nhomVd ? 'true' : 'false');
-    });
-  };
-  document.querySelectorAll('.vd-tab button').forEach(function (b) {
-    b.onclick = function () { nhomVd = b.getAttribute('data-nhom'); veVideo(); };
-  });
-  if ($('themVideo')) $('themVideo').onclick = function () { soVd[nhomVd] = (soVd[nhomVd] || BUOC[nhomVd]) + BUOC[nhomVd]; veVideo(); };
-  veVideo();
-  window.LOOP_VE_VIDEO = veVideo;
-
-  /* PHONG CÁCH (trang Sản phẩm): bấm thẻ phong cách hoặc nút lọc -> chỉ hiện bộ ảnh có phong cách đó; ghi vào #pc=<mã> */
-  var luoiDc = document.querySelector('#bo-anh .luoi-dc');
-  if (luoiDc && document.querySelector('.pc-loc')) {
-    var locPc = function (ma, cuon) {
-      document.querySelectorAll('.pc-loc button, .pc-the').forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-pc') === ma ? 'true' : 'false'); });
-      luoiDc.classList.remove('dang-loc'); void luoiDc.offsetWidth; luoiDc.classList.add('dang-loc');
-      luoiDc.querySelectorAll('.dc').forEach(function (d) {
-        var co = !ma || (' ' + (d.getAttribute('data-pc') || '') + ' ').indexOf(' ' + ma + ' ') >= 0;
-        d.classList.toggle('pc-an', !co);
-        if (co) d.classList.add('thay');
-      });
-      try { history.replaceState(null, '', ma ? '#pc=' + ma : location.pathname + location.search); } catch (e) {}
-      if (cuon) { var l = document.querySelector('.pc-loc'); window.scrollTo({ top: l.getBoundingClientRect().top + window.pageYOffset - 70, behavior: 'smooth' }); }
-    };
-    document.querySelectorAll('.pc-loc button').forEach(function (b) { b.addEventListener('click', function () { locPc(b.getAttribute('data-pc'), false); }); });
-    document.querySelectorAll('.pc-the').forEach(function (b) {
-      b.addEventListener('click', function () { var ma = b.getAttribute('data-pc'); locPc(b.getAttribute('aria-pressed') === 'true' ? '' : ma, true); });
-    });
-    var dauPc = /#pc=([\w-]+)/.exec(location.hash);
-    if (dauPc) setTimeout(function () { locPc(dauPc[1], true); }, 60);
-  }
-
-  /* PHIM CƯỚI của bộ ảnh: ảnh bìa của bộ + nút phát; bấm mới tải tệp video (.mp4) hoặc Facebook / TikTok */
   var phatPhim = function (k) {
     var url = k.getAttribute('data-video'), l = loaiVideo(url), ten = k.getAttribute('data-ten') || 'Phim cưới', o;
     if (/\.(mp4|webm)(\?|$)/i.test(url)) {
@@ -278,30 +335,6 @@
       k.after(mo);
     }
   });
-
-  /* CONTENT: kênh TikTok + trang Facebook, chỉ tải khi khách cuộn tới (mã nhúng của hai mạng xã hội khá nặng) */
-  var nhung = function (o) {
-    var loai = o.getAttribute('data-nhung'), url = o.getAttribute('data-url');
-    o.classList.add('xong');
-    if (loai === 'tiktok') {
-      var ten = url.split('@')[1];
-      o.innerHTML = '<blockquote class="tiktok-embed" cite="' + url + '" data-unique-id="' + ten + '" data-embed-type="creator" style="max-width:500px;min-width:288px">' +
-        '<section><a target="_blank" rel="noopener" href="' + url + '?refer=creator_embed">@' + ten + '</a></section></blockquote>';
-      var s = document.createElement('script'); s.async = true; s.src = 'https://www.tiktok.com/embed.js'; document.body.appendChild(s);
-    } else if (loai === 'facebook') {
-      var w = Math.max(280, Math.min(500, Math.round(o.clientWidth || 500)));
-      o.innerHTML = '<iframe src="https://www.facebook.com/plugins/page.php?href=' + encodeURIComponent(url) + '&tabs=timeline&width=' + w +
-        '&height=700&small_header=true&adapt_container_width=true&hide_cover=false&show_facepile=false" width="' + w + '" height="700" style="max-width:100%" ' +
-        'scrolling="no" allowfullscreen allow="clipboard-write; encrypted-media; picture-in-picture; web-share" title="Trang Facebook Loop Production" loading="lazy"></iframe>';
-    }
-  };
-  var cacNhung = document.querySelectorAll('.nhung[data-nhung]');
-  if (cacNhung.length) {
-    if ('IntersectionObserver' in window) {
-      var ioN = new IntersectionObserver(function (ds) { ds.forEach(function (d) { if (d.isIntersecting) { ioN.unobserve(d.target); nhung(d.target); } }); }, { rootMargin: '400px 0px' });
-      Array.prototype.forEach.call(cacNhung, function (o) { ioN.observe(o); });
-    } else Array.prototype.forEach.call(cacNhung, nhung);
-  }
 
   /* form liên hệ: trang tĩnh, KHÔNG lưu dữ liệu khách; gom tin nhắn, chép sẵn rồi mở Zalo */
   if ($('form')) $('form').onsubmit = function (e) {
